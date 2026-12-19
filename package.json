@@ -1,0 +1,32 @@
+{
+  "name": "pp-learning-hub",
+  "version": "1.0.0",
+  "private": true,
+  "description": "PP Learning Hub: bilingual learning apps as one installable web app and Android APK",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "serve": "node scripts/serve.mjs",
+    "test": "node scripts/build.mjs && node tests/smoke.mjs",
+    "cap:sync": "node scripts/build.mjs && npx cap sync android"
+  },
+  "license": "UNLICENSED",
+  "dependencies": {
+    "@capacitor/android": "^7.6.11",
+    "@capacitor/app": "^7.1.2",
+    "@capacitor/core": "^7.6.11"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.6.11",
+    "@fontsource/cormorant-garamond": "^5.3.1",
+    "@fontsource/hind": "^5.3.1",
+    "@fontsource/kalam": "^5.3.1",
+    "@fontsource/mukta": "^5.3.1",
+    "@fontsource/noto-sans": "^5.3.1",
+    "@fontsource/noto-sans-devanagari": "^5.3.2",
+    "@fontsource/sora": "^5.3.1",
+    "@fontsource/tiro-devanagari-hindi": "^5.3.1",
+    "@fontsource/yatra-one": "^5.3.1",
+    "playwright": "^1.66.1",
+    "tailwindcss": "^3.4.19"
+  }
+}

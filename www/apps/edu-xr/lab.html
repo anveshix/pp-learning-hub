@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Problem Lab (समस्या प्रयोगशाला) | Edu-XR</title>
+<style>
+:root{--ink:#0b1b21;--card:#12262e;--card2:#173039;--line:rgba(160,210,225,.32);--text:#eaf4f7;--muted:#a9c3cb;--gold:#f3b64a;--teal:#4fd1c0;--bad:#ff8a80;--good:#7be0a0;--fs:1}
+html[data-theme=light]{--ink:#eaf1f3;--card:#fff;--card2:#f1f6f7;--line:rgba(8,40,50,.38);--text:#08181e;--muted:#2e4a54;--gold:#8a5300;--teal:#00695c;--bad:#b3261e;--good:#17663a}
+html[data-contrast=hc]{--line:currentColor;--muted:var(--text)}
+*{box-sizing:border-box}html{font-size:calc(16px*var(--fs))}
+body{margin:0;background:var(--ink);color:var(--text);font:1rem/1.55 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans Devanagari",sans-serif}
+a{color:var(--teal)}button,input,textarea,select{font:inherit;color:inherit}
+.hi{color:var(--muted);font-size:.93em}
+header{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;padding:.7rem 1rem;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--ink);z-index:5}
+header h1{font-size:1.1rem;margin:0;flex:1 1 220px}
+.btn{background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:.5rem .8rem;cursor:pointer;min-height:44px}
+.btn:hover{border-color:var(--teal)}.btn.pri{background:var(--gold);color:#1b1200;border-color:var(--gold);font-weight:700}
+html[data-theme=light] .btn.pri{color:#fff}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+main{max-width:1000px;margin:0 auto;padding:1rem}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:.8rem}
+.case{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:1rem;cursor:pointer;text-align:left}
+.case .ic{font-size:2rem}.case h3{margin:.3rem 0}.tag{display:inline-block;border:1px solid var(--line);border-radius:99px;padding:.05rem .6rem;font-size:.8rem;margin:.1rem .2rem .1rem 0;color:var(--muted)}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:1rem;margin:.8rem 0}
+.steps{display:flex;gap:.3rem;flex-wrap:wrap;margin:.6rem 0}
+.steps button{flex:1 1 90px;border:1px solid var(--line);background:var(--card2);border-radius:10px;padding:.4rem;cursor:pointer;min-height:44px;font-size:.88rem}
+.steps button[aria-current=step] .hi{color:inherit}.title{font-size:1.15rem;margin:0;flex:1 1 100%;order:-1}.steps button[aria-current=step]{background:var(--gold);color:#1b1200;border-color:var(--gold);font-weight:700}
+html[data-theme=light] .steps button[aria-current=step]{color:#fff}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid var(--line);padding:.35rem .5rem;text-align:left;font-size:.92rem}
+.opt{display:flex;gap:.6rem;align-items:flex-start;padding:.55rem .6rem;border:1px solid var(--line);border-radius:10px;margin:.4rem 0;background:var(--card2);cursor:pointer}
+.opt input{margin-top:.3rem;width:1.1rem;height:1.1rem}
+.opt.ok{border-color:var(--good);background:rgba(60,180,100,.14)}.opt.no{border-color:var(--bad);background:rgba(255,100,90,.12)}
+.why{font-size:.9rem;margin:.2rem 0 0;color:var(--muted)}
+.fb{font-weight:600;margin:.4rem 0}.good{color:var(--good)}.bad{color:var(--bad)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:.5rem}
+.kpi{background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:.5rem}.kpi b{display:block;font-size:1.25rem}
+.lev{display:grid;grid-template-columns:1fr 90px;gap:.4rem;align-items:center;margin:.5rem 0}
+.lev input[type=range]{width:100%;accent-color:var(--gold);height:32px}
+.lev .val{font-weight:700;text-align:right}
+input[type=text],input[type=number],textarea{background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:.5rem;width:100%}
+textarea{min-height:5.5rem}
+.bar{height:14px;background:var(--card2);border:1px solid var(--line);border-radius:99px;overflow:hidden}.bar i{display:block;height:100%;background:var(--teal)}
+.news{border-left:5px solid var(--gold);padding:.4rem .8rem;background:var(--card2);border-radius:6px}
+.chips a{display:inline-block;margin:.15rem .25rem .15rem 0;padding:.25rem .7rem;border:1px solid var(--line);border-radius:99px;text-decoration:none;font-size:.88rem}
+.row{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
+.credit{text-align:center;color:var(--muted);font-size:.8rem;padding:1.5rem 0}
+#brief{display:none}
+dialog{background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:14px;max-width:min(94vw,820px);width:100%}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+.skip{position:absolute;left:-999px}.skip:focus{left:8px;top:8px;background:var(--gold);color:#000;padding:.4rem;z-index:99}
+@media print{body{background:#fff;color:#000}header,main,.credit,dialog,.skip{display:none!important}#brief{display:block!important;padding:0;font-size:11pt}#brief h1,#brief h2{color:#000}#brief table th,#brief table td{border:1px solid #444;color:#000}.hi{color:#333}}
+</style></head>
+<body>
+<a class="skip" href="#app">Skip to content</a>
+<header>
+ <h1>🧭 Problem Lab <span class="hi">(समस्या प्रयोगशाला)</span></h1>
+ <label class="row"><span class="hi">Name (नाम)</span><input id="who" type="text" style="width:11rem" maxlength="40" autocomplete="off"></label>
+ <label class="row"><span class="hi">Language (भाषा)</span><select id="lg" class="btn"><option value="both">EN (हिंदी)</option><option value="en">English</option><option value="hi">हिंदी</option></select></label>
+ <button class="btn" id="bT" type="button">👩‍🏫 Teacher (शिक्षक)</button>
+ <a class="btn" href="index.html" style="text-decoration:none">← 3D Lessons (पाठ)</a>
+</header>
+<main id="app" tabindex="-1"></main>
+<p class="credit">Developer © PP Creations by Paras Pranav. Case data is illustrative teaching data, not official statistics.</p>
+<dialog id="dT" aria-labelledby="dTt"><h2 id="dTt">Class report (कक्षा रिपोर्ट)</h2><div id="dTb"></div><div class="row"><button class="btn" id="dCsv" type="button">Download CSV</button><button class="btn" id="dX" type="button">Close (बंद)</button></div></dialog>
+<section id="brief" aria-hidden="true"></section>
+<script src="data/_ext.js"></script><script src="data/labsim.js"></script><script src="data/problems.js"></script>
+<script>
+(function(){
+'use strict';
+const $=(s,r=document)=>r.querySelector(s),esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const KEY='xr_lab',PK='xr_prefs';
+const jget=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},jset=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const DB=jget(KEY,{who:'',mode:'both',runs:{}});const save=()=>jset(KEY,DB);
+const P=XR.problems;let cur=null,stage=0;
+function theme(){const p=jget(PK,{});let m=p.th||'dark';if(m==='auto')m=matchMedia('(prefers-color-scheme:light)').matches?'light':'dark';const h=document.documentElement;h.dataset.theme=m;h.dataset.contrast=p.hc?'hc':'';h.style.setProperty('--fs',(p.fs||100)/100)}
+theme();
+const T=a=>{if(!Array.isArray(a))return esc(a);const m=DB.mode;return m==='en'?esc(a[0]):m==='hi'?esc(a[1]):esc(a[0])+' <span class="hi">('+esc(a[1])+')</span>'};
+const plain=a=>Array.isArray(a)?a[0]+' ('+a[1]+')':a;
+const rk=()=>(DB.who||'Guest')+'|'+cur.id;
+const run=()=>DB.runs[rk()]||(DB.runs[rk()]={who:DB.who||'Guest',id:cur.id,title:cur.t[0],d:null,c:null,q:[],sim:null,pitch:null,refl:['','',''],t0:new Date().toISOString(),last:''});
+const touch=r=>{r.last=new Date().toISOString();save()};
+const fmt=n=>'₹'+Math.round(n).toLocaleString('en-IN');
+const ST=[['Brief','विवरण'],['Diagnose','निदान'],['Quantify','गणना'],['Decide','निर्णय'],['Pitch','प्रस्ताव'],['Result','परिणाम']];
+
+function home(){cur=null;$('#app').innerHTML=`<div class="panel"><h2>Be the problem solver (समस्या-समाधानकर्ता बनिए)</h2>
+<p>Real shortages hurt real Indian markets: perishable stock, cold storage, cash and credit, seasonal supply. In each case you <b>diagnose</b> the root cause, <b>calculate</b> with syllabus tools, <b>decide</b> through four rounds of a live market, and <b>pitch</b> a solution. <span class="hi">(हर केस में आप मूल कारण पहचानते, पाठ्यक्रम के उपकरणों से गणना करते, चार चक्र के बाज़ार में निर्णय लेते और समाधान प्रस्तुत करते हैं।)</span></p></div>
+<div class="cards">${P.map(p=>{const r=DB.runs[(DB.who||'Guest')+'|'+p.id];const sc=r?total(r):null;return`<button class="case" data-id="${p.id}"><div class="ic" aria-hidden="true">${p.icon}</div><h3>${T(p.t)}</h3><div>${T(p.theme)}</div><div style="margin-top:.4rem"><span class="tag">${T(p.level)}</span>${sc!=null?`<span class="tag">Score ${sc}/100</span>`:'<span class="tag">New</span>'}</div></button>`}).join('')}</div>`;
+ document.querySelectorAll('.case').forEach(b=>b.onclick=()=>{cur=P.find(p=>p.id===b.dataset.id);stage=0;view()});$('#app').focus&&0}
+
+function total(r){return (r.d?r.d.score:0)+(r.c?r.c.score:0)+qScore(r)+(r.sim?r.sim.score:0)+(r.pitch?r.pitch.score:0)}
+function qScore(r){return r.q.reduce((a,x)=>a+(x?x.pts:0),0)}
+function frame(inner){const r=run();$('#app').innerHTML=`<div class="row"><button class="btn" id="bh" type="button">← All cases (सभी केस)</button><h2 class="title">${cur.icon} ${T(cur.t)}</h2><b>${total(r)}/100</b></div>
+<nav class="steps" aria-label="Stages">${ST.map((s,i)=>`<button type="button" data-s="${i}" ${i===stage?'aria-current="step"':''}>${i+1}. ${DB.mode==='hi'?s[1]:s[0]}<br><span class="hi">${DB.mode==='both'?s[1]:''}</span></button>`).join('')}</nav>${inner}`;
+ $('#bh').onclick=home;document.querySelectorAll('.steps button').forEach(b=>b.onclick=()=>{stage=+b.dataset.s;view()});window.scrollTo(0,0)}
+function nav(prev,nextLabel,nextOk){return`<div class="row" style="margin-top:.8rem">${prev?'<button class="btn" id="pv" type="button">← Back (पीछे)</button>':''}<button class="btn pri" id="nx" type="button" ${nextOk===false?'disabled':''}>${nextLabel||'Next (आगे)'} →</button></div>`}
+function wire(){const n=$('#nx'),p=$('#pv');if(n)n.onclick=()=>{stage++;view()};if(p)p.onclick=()=>{stage--;view()}}
+function view(){[brief,diagnose,quant,decide,pitch,result][stage]()}
+
+/* 1 BRIEF */
+function brief(){const c=cur;frame(`<div class="panel"><p><b>${T(c.role)}</b></p><p>${T(c.story)}</p></div>
+<div class="panel"><h3>Evidence (प्रमाण)</h3><table><tbody>${c.facts.map(f=>`<tr><th scope="row">${T([f[0],f[1]])}</th><td>${esc(f[2])}</td></tr>`).join('')}</tbody></table>
+<p class="hi">Illustrative data for learning. (सीखने हेतु उदाहरण आँकड़े।)</p></div>
+<div class="panel"><h3>Syllabus tools you will use (उपयोगी पाठ)</h3><div class="chips">${c.links.map(l=>`<a href="index.html#${l[2]}" target="_blank" rel="noopener">${T([l[0],l[1]])}</a>`).join('')}</div>
+<p class="hi">Open a 3D lesson in a new tab to revise. (पुनरावृत्ति हेतु 3D पाठ नए टैब में खोलें।)</p></div>${nav(false,'Start diagnosis (निदान शुरू)')}`);wire()}
+
+/* 2 DIAGNOSE */
+function diagnose(){const c=cur,r=run(),D=c.diag,C=c.concepts;const done=r.d&&r.d.done,cd=r.c&&r.c.done;
+ const opt=(o,i,name,st)=>{const picked=st&&st.picks.includes(i);let cls='';if(st&&st.done)cls=o.ok?'ok':(picked?'no':'');return`<label class="opt ${cls}"><input type="checkbox" name="${name}" value="${i}" ${picked?'checked':''} ${st&&st.done?'disabled':''}><span>${T(o.t)}${st&&st.done&&(picked||o.ok)?`<div class="why">${o.ok?'✔ ':'✖ '}${T(o.why)}</div>`:''}</span></label>`};
+ frame(`<div class="panel"><h3>${T(D.q)}</h3><p class="hi">Pick exactly ${D.need}. (ठीक ${D.need} चुनें।)</p><div id="dq">${D.opts.map((o,i)=>opt(o,i,'d',r.d)).join('')}</div>
+ ${done?`<p class="fb ${r.d.score>=8?'good':'bad'}">Root-cause score ${r.d.score}/10</p>`:'<button class="btn pri" id="sd" type="button">Check causes (कारण जाँचें)</button>'}</div>
+ <div class="panel"><h3>Which syllabus ideas apply? (कौन-से पाठ्यक्रम विचार लागू होते हैं?)</h3><p class="hi">Pick exactly ${C.need}. (ठीक ${C.need} चुनें।)</p><div id="cq">${C.opts.map((o,i)=>opt({t:[o[0],o[1]],ok:o[2],why:o[2]?['Relevant to this case.','इस केस में प्रासंगिक।']:['Not relevant here.','यहाँ प्रासंगिक नहीं।']},i,'c',r.c)).join('')}</div>
+ ${cd?`<p class="fb ${r.c.score>=8?'good':'bad'}">Concept score ${r.c.score}/10</p>`:'<button class="btn pri" id="sc" type="button">Check concepts (विचार जाँचें)</button>'}</div>${nav(true,'Go to calculations (गणना)',done&&cd)}`);
+ const pick=n=>[...document.querySelectorAll(`input[name=${n}]`)].filter(x=>x.checked).map(x=>+x.value);
+ const sd=$('#sd');if(sd)sd.onclick=()=>{const p=pick('d');if(p.length!==D.need){alert(`Pick exactly ${D.need}. (ठीक ${D.need} चुनें।)`);return}const ok=p.filter(i=>D.opts[i].ok).length,bad=p.length-ok;r.d={picks:p,done:1,score:Math.max(0,Math.round(10*ok/D.need-bad*2.5))};touch(r);view()};
+ const sc=$('#sc');if(sc)sc.onclick=()=>{const p=pick('c');if(p.length!==C.need){alert(`Pick exactly ${C.need}. (ठीक ${C.need} चुनें।)`);return}const ok=p.filter(i=>C.opts[i][2]).length,bad=p.length-ok;r.c={picks:p,done:1,score:Math.max(0,Math.round(10*ok/C.need-bad*2.5))};touch(r);view()};wire()}
+
+/* 3 QUANTIFY */
+const QP=[8,8,9];
+function quant(){const c=cur,r=run();
+ frame(c.quant.map((q,i)=>{const s=r.q[i]||(r.q[i]={att:0,ok:0,hint:0,pts:0,ans:'',open:0});const fin=s.ok||s.att>=3;
+  return`<div class="panel"><h3>Q${i+1}. ${T(q.q)} <span class="hi">[${QP[i]} marks]</span></h3>
+  <div class="row"><input id="a${i}" type="number" step="any" inputmode="decimal" aria-label="Answer ${i+1}" style="max-width:12rem" value="${esc(s.ans)}" ${fin?'disabled':''}> <span>${esc(q.u)}</span>
+  ${fin?'':`<button class="btn pri" data-c="${i}" type="button">Check (जाँचें)</button><button class="btn" data-h="${i}" type="button">Formula hint (-2) (सूत्र संकेत)</button>`}</div>
+  ${s.hint?`<p class="why">Formula: <code>${esc(q.f[0])}</code></p>`:''}
+  <p class="fb ${s.ok?'good':(fin?'bad':'')}" aria-live="polite">${s.ok?`✔ Correct. ${s.pts} marks.`:fin?`✖ The answer is ${q.a} ${esc(q.u)}. 0 marks. Work it through with the formula.`:(s.att?`✖ Not yet (attempt ${s.att}/3). Check units and steps.`:'')}</p></div>`}).join('')
+  +nav(true,'Go to decisions (निर्णय)',r.q.length===3&&r.q.every(x=>x&&(x.ok||x.att>=3))));
+ document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{const i=+b.dataset.c,q=c.quant[i],s=r.q[i],v=parseFloat($('#a'+i).value);if(isNaN(v))return;s.ans=v;s.att++;
+  if(Math.abs(v-q.a)<=Math.abs(q.a)*q.tol+1e-9){s.ok=1;s.pts=Math.max(0,Math.round(QP[i]*(s.att===1?1:s.att===2?.6:.35))-(s.hint?2:0))}touch(r);view()});
+ document.querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>{r.q[+b.dataset.h].hint=1;touch(r);view()});wire()}
+
+/* 4 DECIDE */
+function levDefaults(c){const L=c.sim.levers;return{p:L.p.v,q:L.q.v,cr:L.cr.v,m:L.m.v}}
+function decide(){const c=cur,r=run(),S=c.sim,m=c.model;if(!r.sim)r.sim={levs:[],attempts:0,score:0,best:0,done:0};const sm=r.sim;
+ let st=XR.sim.init(c);sm.levs.forEach(l=>{st=XR.sim.step(c,st,l)});const fin=sm.levs.length>=S.rounds.length,ri=sm.levs.length;
+ const cash=st.cash,k=(l,v,cls)=>`<div class="kpi"><span class="hi">${l}</span><b class="${cls||''}">${v}</b></div>`;
+ const lastLog=st.log[st.log.length-1];
+ const bars=st.log.length?(()=>{const mx=Math.max(1,...st.log.map(x=>Math.abs(x.cash)),...st.log.map(x=>Math.abs(x.profit)));return`<svg viewBox="0 0 ${60+st.log.length*110} 150" role="img" aria-label="Cash and profit per round" style="width:100%;max-width:520px"><line x1="30" x2="${60+st.log.length*110}" y1="75" y2="75" stroke="currentColor" opacity=".4"/>${st.log.map((x,i)=>{const h1=Math.abs(x.cash)/mx*60,h2=Math.abs(x.profit)/mx*60,x0=45+i*110;return`<rect x="${x0}" y="${x.cash>=0?75-h1:75}" width="36" height="${h1}" fill="var(--teal)"/><rect x="${x0+40}" y="${x.profit>=0?75-h2:75}" width="36" height="${h2}" fill="var(--gold)"/><text x="${x0+38}" y="146" text-anchor="middle" font-size="11" fill="currentColor">R${i+1}</text>`}).join('')}<text x="32" y="12" font-size="11" fill="var(--teal)">■ Cash</text><text x="90" y="12" font-size="11" fill="var(--gold)">■ Profit</text></svg>`})():'';
+ const R=S.rounds[Math.min(ri,S.rounds.length-1)];
+ frame(`<div class="panel"><div class="kpis">${k('Round (चक्र)',Math.min(ri+1,S.rounds.length)+' / '+S.rounds.length)}${k('Cash (नकद)',fmt(cash),cash<0?'bad':'')}${k('Stock (माल)',Math.round(st.stock)+' '+S.unit[0])}${k('Credit given (उधार)',fmt(st.recv))}${k('Profit so far (लाभ)',fmt(st.cumProfit),st.cumProfit<0?'bad':'')}</div>
+ ${st.dead?`<p class="fb bad" role="alert">Cash fell below the overdraft limit of ${fmt(m.limit)}. The bank has stopped lending. (नकदी ओवरड्राफ्ट सीमा से नीचे; बैंक ने ऋण रोका।)</p>`:''}${bars}</div>
+ ${fin?`<div class="panel"><h3>Result (परिणाम)</h3>${simResult(c,st,sm)}<p class="why">Each try costs nothing: improve your decisions and run again. Best score counts. (हर प्रयास निःशुल्क है; सुधारकर फिर चलाएँ। सर्वश्रेष्ठ अंक गिने जाते हैं।)</p><div class="row"><button class="btn" id="rp" type="button">Try again with new decisions (फिर कोशिश)</button></div></div>`
+ :`<div class="panel"><div class="news" role="status"><b>${T(R.n)}</b><br>${T(R.news)}</div>
+ ${['p','q','cr','m'].map(k2=>{const L=S.levers[k2],d=sm.cur&&sm.cur[k2]!=null?sm.cur[k2]:L.v;return`<div class="lev"><label for="l_${k2}">${T(L.l)}</label><span class="val" id="v_${k2}">${L.pre}${d}${k2==='cr'?'%':''}</span><input id="l_${k2}" type="range" min="${L.min}" max="${L.max}" step="${L.step}" value="${d}" style="grid-column:1/-1"></div>`}).join('')}
+ <p class="why">Buying beyond godown/capacity is ignored. A negative cash balance costs interest. Unsold perishable stock spoils. (क्षमता से अधिक ख़रीद नहीं होती; ऋणात्मक नकदी पर ब्याज लगता है; बिना बिका माल खराब होता है।)</p>
+ <button class="btn pri" id="go" type="button">Run ${esc(R.n[0])} (चलाएँ)</button></div>`}
+ ${lastLog?`<div class="panel"><h3>What happened (क्या हुआ)</h3><div style="overflow:auto"><table><thead><tr><th>Round</th><th>Demand (माँग)</th><th>Bought</th><th>Sold (बिका)</th><th>Service</th><th>Spoiled</th><th>Profit</th><th>Cash</th></tr></thead><tbody>${st.log.map((x,i)=>`<tr><td>${i+1}</td><td>${x.D}</td><td>${x.buy}</td><td>${x.S}</td><td>${Math.round(x.svc*100)}%</td><td>${x.lost}</td><td>${fmt(x.profit)}</td><td>${fmt(x.cash)}</td></tr>`).join('')}</tbody></table></div></div>`:''}
+ ${nav(true,'Write your pitch (प्रस्ताव लिखें)',fin)}`);
+ document.querySelectorAll('.lev input').forEach(i=>i.oninput=()=>{const k2=i.id.slice(2),L=S.levers[k2];$('#v_'+k2).textContent=L.pre+i.value+(k2==='cr'?'%':'');sm.cur=sm.cur||levDefaults(c);sm.cur[k2]=+i.value});
+ const go=$('#go');if(go)go.onclick=()=>{const lev=Object.assign(levDefaults(c),sm.cur||{});sm.levs.push(lev);sm.cur=null;if(sm.levs.length===S.rounds.length){let s2=XR.sim.init(c);sm.levs.forEach(l=>{s2=XR.sim.step(c,s2,l)});const sc=XR.sim.score(c,s2);sm.last=sc.total;sm.attempts++;sm.best=Math.max(sm.best,sc.total);sm.score=sm.best;sm.done=1;sm.hist=(sm.hist||[]).concat([{t:sc.total,w:sc.wealthGain}]);sm.lastRun=s2.log}touch(r);view()};
+ const rp=$('#rp');if(rp)rp.onclick=()=>{sm.levs=[];sm.cur=null;touch(r);view()};wire()}
+function simResult(c,st,sm){const sc=XR.sim.score(c,st);return`<table><tbody>${sc.parts.map(p=>`<tr><td>${p.ok?'✔':'✖'} ${T([p.en,p.hi])}</td><td>${esc(p.val)}</td><td>${p.ok?p.pts:0}/${p.pts}</td></tr>`).join('')}</tbody></table><p class="fb"><b>This try: ${sc.total}/30</b> · Best: ${sm.best}/30 · Tries: ${sm.attempts} · Wealth change ${fmt(sc.wealthGain)} (target ${fmt(c.sim.goal.gain)})</p>`}
+
+/* 5 PITCH */
+const RISK=/risk|if |backup|plan b|otherwise|mitigat|insur|reserve|buffer|contingen|diversif|monitor|delay|fail/i,STK=/farmer|customer|shop|retail|bank|school|parent|worker|employee|helper|village|consumer|supplier|government|member|trader|family|families/i;
+function gradePitch(c,f){const w=s=>(s.trim().match(/\S+/g)||[]).length,words=f.map(w);const all=f.join(' ').toLowerCase();
+ const kw=c.pitch.kw,hit=kw.filter(k=>new RegExp(k,'i').test(all)).length;const nums=(f[2].match(/\d[\d,.]*/g)||[]).length;
+ const stk=new Set((f[4].match(new RegExp(STK.source,'gi'))||[]).map(x=>x.toLowerCase())).size;
+ const ch=[{en:'All five parts written (12+ words each)',hi:'पाँचों भाग लिखे (प्रत्येक 12+ शब्द)',pts:Math.round(5*words.filter(x=>x>=12).length/5),max:5},
+  {en:'Numbers used as evidence (2 or more)',hi:'प्रमाण के रूप में आँकड़े (2 या अधिक)',pts:nums>=2?5:nums===1?2:0,max:5},
+  {en:'Risks with a way to handle them',hi:'जोखिम व उनसे निपटने का तरीका',pts:RISK.test(f[3])&&words[3]>=12?5:RISK.test(f[3])?2:0,max:5},
+  {en:'Syllabus ideas used ('+hit+' of '+Math.min(3,kw.length)+' needed)',hi:'पाठ्यक्रम के विचारों का उपयोग',pts:Math.round(5*Math.min(1,hit/Math.min(3,kw.length))),max:5},
+  {en:'Named who gains (2 or more groups)',hi:'लाभार्थी बताए (2 या अधिक समूह)',pts:stk>=2?5:stk===1?2:0,max:5}];
+ return{ch,score:ch.reduce((a,x)=>a+x.pts,0)}}
+function pitch(){const c=cur,r=run();const f=(r.pitch&&r.pitch.f)||['','','','',''];
+ frame(`<div class="panel"><p>Write like a founder presenting to a bank officer or a village panchayat. Use your numbers from Quantify and Decide. <span class="hi">(बैंक अधिकारी या पंचायत के सामने संस्थापक की तरह लिखें; गणना व निर्णय के आँकड़े उपयोग करें।)</span></p>
+ ${c.pitch.fields.map((x,i)=>`<label for="pf${i}"><b>${i+1}. ${T(x)}</b></label><textarea id="pf${i}" maxlength="900">${esc(f[i])}</textarea>`).join('')}
+ <div class="row" style="margin-top:.5rem"><button class="btn pri" id="gp" type="button">Check my pitch (प्रस्ताव जाँचें)</button></div>
+ <div id="pg" aria-live="polite">${r.pitch&&r.pitch.checks?pitchView(r.pitch):''}</div>
+ <p class="why">This is an automatic check of structure, numbers and syllabus words. Your teacher judges the quality of reasoning. (यह संरचना, आँकड़ों व पाठ्यक्रम शब्दों की स्वचालित जाँच है; तर्क की गुणवत्ता शिक्षक परखते हैं।)</p></div>${nav(true,'See result (परिणाम)',!!(r.pitch&&r.pitch.checks))}`);
+ $('#gp').onclick=()=>{const v=[0,1,2,3,4].map(i=>$('#pf'+i).value);const g=gradePitch(c,v);r.pitch={f:v,checks:g.ch,score:g.score};touch(r);view()};wire()}
+function pitchView(p){return`<table style="margin-top:.5rem"><tbody>${p.checks.map(x=>`<tr><td>${x.pts>=x.max?'✔':x.pts?'◐':'✖'} ${T([x.en,x.hi])}</td><td>${x.pts}/${x.max}</td></tr>`).join('')}</tbody></table><p class="fb"><b>Pitch ${p.score}/25</b></p>`}
+
+/* 6 RESULT */
+function skills(r){return[['Diagnosis','निदान',(r.d?r.d.score:0)+(r.c?r.c.score:0),20,'b12-1-levels'],['Numeracy','गणितीय क्षमता',qScore(r),25,null],['Decisions under uncertainty','अनिश्चितता में निर्णय',r.sim?r.sim.score:0,30,null],['Communication','संप्रेषण',r.pitch?r.pitch.score:0,25,null]]}
+function badge(t){return t>=85?['Founder','संस्थापक','🏆']:t>=70?['Strategist','रणनीतिकार','🥇']:t>=50?['Operator','संचालक','🥈']:['Analyst','विश्लेषक','🥉']}
+function result(){const c=cur,r=run(),t=total(r),b=badge(t),sk=skills(r),weak=[...sk].sort((a,b2)=>a[2]/a[3]-b2[2]/b2[3])[0];
+ frame(`<div class="panel"><h3>${b[2]} ${T([b[0],b[1]])} · ${t}/100</h3>${sk.map(s=>`<div style="margin:.5rem 0"><div class="row"><span style="flex:1">${T([s[0],s[1]])}</span><b>${s[2]}/${s[3]}</b></div><div class="bar" role="progressbar" aria-valuenow="${s[2]}" aria-valuemin="0" aria-valuemax="${s[3]}"><i style="width:${Math.round(100*s[2]/s[3])}%"></i></div></div>`).join('')}
+ <p class="why">Weakest area: <b>${T([weak[0],weak[1]])}</b>. Revise these lessons and try again. (सबसे कमज़ोर क्षेत्र; ये पाठ दोहराएँ।)</p><div class="chips">${c.links.map(l=>`<a href="index.html#${l[2]}" target="_blank" rel="noopener">${T([l[0],l[1]])}</a>`).join('')}</div></div>
+ <div class="panel"><h3>Reflect (चिंतन)</h3>${[['What would you do differently, and why?','आप क्या अलग करते, और क्यों?'],['If you had Rs 1 lakh more, where would you put it?','₹1 लाख और मिलें तो कहाँ लगाएँगे?'],['What one step could a bank or the government take to solve this shortage?','इस कमी को हल करने हेतु बैंक या सरकार कौन-सा एक कदम उठा सकती है?']].map((q,i)=>`<label for="rf${i}"><b>${T(q)}</b></label><textarea id="rf${i}" maxlength="600">${esc(r.refl[i])}</textarea>`).join('')}</div>
+ <div class="row"><button class="btn pri" id="pb" type="button">🖨 Print Solution Brief (प्रस्ताव पत्र)</button><button class="btn" id="dj" type="button">⬇ Save my work (JSON)</button><button class="btn" id="rs" type="button">Restart this case (फिर शुरू)</button></div>`);
+ document.querySelectorAll('[id^=rf]').forEach((x,i)=>x.oninput=()=>{r.refl[i]=x.value;touch(r)});
+ $('#pb').onclick=()=>{buildBrief(r);setTimeout(()=>window.print(),50)};
+ $('#dj').onclick=()=>dl('edu-xr-lab-'+c.id+'.json',JSON.stringify(r,null,1),'application/json');
+ $('#rs').onclick=()=>{if(confirm('Delete this attempt and start again? (यह प्रयास हटाकर फिर शुरू करें?)')){delete DB.runs[rk()];save();stage=0;view()}}}
+function buildBrief(r){const c=cur,t=total(r),b=badge(t),log=(r.sim&&r.sim.lastRun)||[];
+ $('#brief').innerHTML=`<h1>Solution Brief: ${esc(plain(c.t))}</h1><p><b>Student:</b> ${esc(r.who)} &nbsp; <b>Date:</b> ${new Date().toLocaleDateString('en-IN')} &nbsp; <b>Score:</b> ${t}/100 (${b[0]} / ${b[1]})</p>
+<h2>1. Situation</h2><p>${esc(plain(c.role))}</p><p>${esc(plain(c.story))}</p>
+<h2>2. Diagnosis</h2><ul>${(r.d?r.d.picks:[]).map(i=>`<li>${esc(plain(c.diag.opts[i].t))}</li>`).join('')}</ul><p><b>Syllabus ideas used:</b> ${(r.c?r.c.picks:[]).map(i=>esc(plain([c.concepts.opts[i][0],c.concepts.opts[i][1]]))).join('; ')}</p>
+<h2>3. Calculations</h2><table><tbody>${c.quant.map((q,i)=>`<tr><td>${esc(plain(q.q))}</td><td>${r.q[i]&&r.q[i].ok?esc(r.q[i].ans)+' '+esc(q.u):'not solved'}</td></tr>`).join('')}</tbody></table>
+<h2>4. Decisions and results</h2><table><thead><tr><th>Round</th><th>Price</th><th>Buy</th><th>Credit %</th><th>Promo</th><th>Demand</th><th>Sold</th><th>Profit</th><th>Cash</th></tr></thead><tbody>${log.map((x,i)=>`<tr><td>${i+1}</td><td>${x.lev.p}</td><td>${x.buy}</td><td>${x.lev.cr}</td><td>${x.lev.m}</td><td>${x.D}</td><td>${x.S}</td><td>${x.profit}</td><td>${x.cash}</td></tr>`).join('')}</tbody></table>
+<h2>5. Proposal</h2>${c.pitch.fields.map((x,i)=>`<p><b>${esc(plain(x))}</b><br>${esc((r.pitch&&r.pitch.f[i])||'').replace(/\n/g,'<br>')}</p>`).join('')}
+<h2>6. Reflection</h2>${r.refl.map(x=>`<p>${esc(x)}</p>`).join('')}
+<p style="font-size:9pt">Illustrative case data. Auto-scored; the teacher confirms. Developer © PP Creations by Paras Pranav.</p>`}
+function dl(n,txt,mime){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:mime}));a.download=n;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
+
+/* teacher */
+function rows(){return Object.values(DB.runs).map(r=>{const c=P.find(p=>p.id===r.id);if(!c)return null;const sk=skills(r);return{student:r.who,case:c.t[0],total:total(r),diag:sk[0][2],numeracy:sk[1][2],decision:sk[2][2],pitch:sk[3][2],tries:r.sim?r.sim.attempts:0,last:r.last}}).filter(Boolean)}
+$('#bT').onclick=()=>{const R=rows();$('#dTb').innerHTML=R.length?`<div style="overflow:auto"><table><thead><tr><th>Student</th><th>Case</th><th>Total</th><th>Diagnose /20</th><th>Numeracy /25</th><th>Decide /30</th><th>Pitch /25</th><th>Tries</th></tr></thead><tbody>${R.map(x=>`<tr><td>${esc(x.student)}</td><td>${esc(x.case)}</td><td>${x.total}</td><td>${x.diag}</td><td>${x.numeracy}</td><td>${x.decision}</td><td>${x.pitch}</td><td>${x.tries}</td></tr>`).join('')}</tbody></table></div><p class="why">Stored on this device only. Not secure storage. (केवल इसी डिवाइस पर; सुरक्षित भंडारण नहीं।)</p>`:'<p>No attempts yet on this device. (इस डिवाइस पर अभी कोई प्रयास नहीं।)</p>';$('#dT').showModal()};
+$('#dX').onclick=()=>$('#dT').close();
+$('#dCsv').onclick=()=>{const R=rows(),h=['student','case','total','diag','numeracy','decision','pitch','tries','last'];dl('edu-xr-problem-lab.csv',[h.join(',')].concat(R.map(x=>h.map(k=>'"'+String(x[k]).replace(/"/g,'""')+'"').join(','))).join('\n'),'text/csv')};
+/* header */
+$('#who').value=DB.who;$('#who').onchange=e=>{DB.who=e.target.value.trim().slice(0,40);save();cur?view():home()};
+$('#lg').value=DB.mode;$('#lg').onchange=e=>{DB.mode=e.target.value;save();cur?view():home()};
+home();
+{const m=location.hash.match(/^#(p-[a-z]+)(?:\/(\d))?/);if(m){const c=P.find(p=>p.id===m[1]);if(c){cur=c;stage=+(m[2]||0);view()}}}
+if(/[?&]selftest/.test(location.search)){const out=[];try{P.forEach(c=>{cur=c;DB.who='Test';const r=run();r.d={picks:c.diag.opts.map((o,i)=>o.ok?i:-1).filter(i=>i>=0),done:1,score:10};r.c={picks:c.concepts.opts.map((o,i)=>o[2]?i:-1).filter(i=>i>=0),done:1,score:10};r.q=c.quant.map((q,i)=>({att:1,ok:1,hint:0,pts:QP[i],ans:q.a}));
+ r.sim={levs:[],attempts:0,score:0,best:0};let s=XR.sim.init(c);for(let i=0;i<4;i++){const l=levDefaults(c);r.sim.levs.push(l);s=XR.sim.step(c,s,l)}r.sim.score=XR.sim.score(c,s).total;r.sim.lastRun=s.log;r.sim.attempts=1;
+ const g=gradePitch(c,['The village loses cash because udhaar is unmanaged every month.','We will use UPI and a credit limit with records for every family in the village.','Bad debt is Rs 7,488 a month; a QR saves 1,872 and costs 650 so net 1,222 per month.','Risk: network outage, so keep a backup of cash and a paper khata; monitor weekly if it fails.','Customers, the shop, the bank and farmers all gain from this plan and cash flow.']);r.pitch={f:['a','b','c','d','e'],checks:g.ch,score:g.score};
+ for(let s2=0;s2<6;s2++){stage=s2;view()}buildBrief(r);delete DB.runs[rk()]});}catch(e){out.push(e.message+' '+(e.stack||'').split('\n')[1])}
+ home();const pre=document.createElement('pre');pre.id='st';pre.textContent='LABTEST '+P.length+' cases; errors: '+(out.join(' | ')||'none');document.body.appendChild(pre);DB.who='';localStorage.removeItem(KEY)}
+})();
+</script><script src="../../assets/pwa.js" defer></script>
+</body></html>

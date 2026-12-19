@@ -1,0 +1,81 @@
+name: Test and build APK
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Browser checks (phone + desktop + offline)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: No secrets, keys or private details
+        env:
+          PRIVACY_WORDS: ${{ secrets.PRIVACY_WORDS }}
+        run: node scripts/privacy-scan.mjs
+      - name: Offline file list is up to date
+        run: |
+          node scripts/build.mjs
+          git diff --exit-code www/sw.js || (echo "::error::Run 'node scripts/build.mjs' and commit www/sw.js" && exit 1)
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/smoke.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: tests/shots/
+          retention-days: 14
+
+  apk:
+    name: Android APK (debug)
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - run: npm ci
+      - name: Copy the web app into the Android project
+        run: |
+          node scripts/build.mjs
+          npx cap sync android
+      - name: Signing key from the repository secret (never stored in the repo)
+        env:
+          PP_KEYSTORE_B64: ${{ secrets.PP_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$PP_KEYSTORE_B64" ]; then echo "$PP_KEYSTORE_B64" | base64 -d > android/app/pp-learn.keystore; echo "Using the PP Learn signing key"; else echo "::warning::No PP_KEYSTORE_B64 secret: using a throwaway debug key, so this APK will not install over an older one"; fi
+      - name: Build APK
+        working-directory: android
+        env:
+          PP_KEYSTORE_PASSWORD: ${{ secrets.PP_KEYSTORE_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+      - name: Name the APK
+        run: |
+          mkdir -p out
+          cp android/app/build/outputs/apk/debug/app-debug.apk out/PP-Learn.apk
+          ls -la out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PP-Learn-apk
+          path: out/PP-Learn.apk
+          retention-days: 30

@@ -1,0 +1,70 @@
+{
+  "name": "PP Learning Hub (सीखने का घर)",
+  "short_name": "PP Learn",
+  "description": "Living lessons, 3D labs and learning games for Class 3 to 12 in English and Hindi: Jeevant Paath, Vigyan Atlas, Body Atlas, Jugaad Lab and more. Works offline.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#1a2b24",
+  "theme_color": "#24392f",
+  "lang": "en-IN",
+  "categories": [
+    "education",
+    "games",
+    "kids"
+  ],
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Jeevant Paath (जीवंत पाठ)",
+      "url": "apps/jeevant-paath/",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Vigyan Atlas (विज्ञान एटलस)",
+      "url": "apps/vigyan-atlas/",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Jugaad Lab (जुगाड़ लैब)",
+      "url": "apps/jugaad-lab/",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    }
+  ]
+}

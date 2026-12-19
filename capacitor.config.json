@@ -1,0 +1,9 @@
+{
+  "appId": "in.ppcreations.learnhub",
+  "appName": "PP Learn",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#1a2b24",
+    "allowMixedContent": false
+  }
+}

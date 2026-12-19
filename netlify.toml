@@ -1,0 +1,7 @@
+# Netlify: publish the www folder as it is (no build step needed; www/sw.js is committed)
+[build]
+  publish = "www"
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"

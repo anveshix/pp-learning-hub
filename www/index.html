@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>PP Learning Hub (सीखने का घर)</title>
+<meta name="description" content="Bilingual (English and Hindi) learning apps and games for Class 3 to 12. Install once and use them without internet.">
+<meta name="theme-color" content="#24392f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="assets/hub.css">
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="brand">
+      <img src="icons/icon-192.png" alt="" width="56" height="56">
+      <h1>PP Learning Hub <small lang="hi">सीखने का घर</small></h1>
+    </div>
+    <p class="lead">Living lessons, 3D labs and learning games for Class 3 to 12, in English with Hindi beside it. Install once and they keep working without internet (बिना इंटरनेट).</p>
+    <div class="bar">
+      <span class="pill" id="net" role="status"></span>
+      <span class="pill" id="ready" hidden>✓ Ready offline (ऑफ़लाइन तैयार)</span>
+      <button class="btn" id="install" hidden>Install app (ऐप इंस्टॉल करें)</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div id="apps"></div>
+
+  <details class="tips" id="how">
+    <summary>How to install on a phone (फ़ोन पर कैसे इंस्टॉल करें)</summary>
+    <ol>
+      <li><b>Android, Chrome:</b> tap <b>Install app</b> above, or open the ⋮ menu and tap <b>Add to Home screen (होम स्क्रीन पर जोड़ें)</b>.</li>
+      <li><b>iPhone, Safari:</b> tap the Share button, then <b>Add to Home Screen</b>.</li>
+      <li><b>Computer, Chrome or Edge:</b> click the install icon at the right end of the address bar.</li>
+      <li>Open the hub once with internet. After that every app here works offline, which suits school labs with no Wi-Fi.</li>
+    </ol>
+  </details>
+</main>
+
+<footer>© PP Creations - Paras Pranav - PGT Comm.</footer>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(() => {
+const APPS = [
+  { sec:'3d' },
+  { href:'apps/jeevant-paath/', ic:'📖', cc:'#e08a00', en:'Jeevant Paath', hi:'जीवंत पाठ', who:'Class XI–XII · Business Studies, Economics',
+    p:'Living lessons with a 3D or 2D scene, bilingual notes, a quiz and a QR code for each lesson. Print the QR plate and anyone can scan it to open the lesson.' },
+  { href:'apps/vigyan-atlas/', ic:'⚛️', cc:'#ffd54f', en:'Vigyan Atlas', hi:'विज्ञान एटलस', who:'Class X · Science (विज्ञान)',
+    p:'Every Class X Science chapter as a 3D model to drag, take apart and test, with a teacher dashboard for class reports.' },
+  { href:'apps/body-atlas/', ic:'🫀', cc:'#14b8a6', en:'Marrow Body Atlas', hi:'शरीर रचना एटलस', who:'Class 6–12 · Biology (जीव विज्ञान)',
+    p:'Rotate the human body, switch body systems on and off, cut organs open and follow guided tours. Large download (about 10 MB), so open it once on Wi-Fi.' },
+  { href:'apps/edu-xr/', ic:'🏢', cc:'#5fb3c3', en:'Edu-XR Commerce Lab', hi:'वाणिज्य 3D लैब', who:'Class XI–XII · Business Studies, Accountancy',
+    p:'Commerce chapters as 3D models, a Problem Lab on real Indian market shortages, and a Studio where teachers build their own 3D lessons.' },
+  { sec:'play' },
+  { href:'apps/jugaad-lab/', ic:'🧪', cc:'#f2b84b', en:'Jugaad Lab', hi:'जुगाड़ लैब', who:'Class 3–12 · discovery game (खोज खेल)',
+    p:'Mix the five Panch Tattva (पंचतत्व) in a kadhai to discover 101 ideas from science, food, space and commerce. Missions, a daily challenge and your own inventions.' },
+  { href:'apps/clock-buddy/', ic:'🕰️', cc:'#A9BDA9', en:'Clock Buddy', hi:'घड़ी दोस्त', who:'Class 3–5 · maths: time (समय)',
+    p:'Learn to read and set a clock in English and Hindi: सवा, साढ़े, पौने. Plus a live clock with a little rider and short quotes.' },
+  { href:'apps/chai-correlation/', ic:'☕', cc:'#8fc9ec', en:'Chai Stall Correlation', hi:'चाय की दुकान: सहसंबंध', who:'Class XI · Statistics for Economics (सांख्यिकी)',
+    p:'Play a year at a roadside chai stall. Watch the scatter diagram and Karl Pearson\'s r build up month by month, then try the quiz.' },
+  { href:'apps/pahad-panchhi/', ic:'🏔️', cc:'#ee9a8a', en:'Pahad aur Panchhi', hi:'पहाड़ और पंछी', who:'Everyone · calm break (आराम)',
+    p:'Tap a mountain and it flies away as a flock of birds. A quiet two-minute break between lessons. Best on newer phones.' },
+  { sec:'online' },
+  { href:'https://anveshix.github.io/ifinite-horizon/', ext:true, ic:'🔭', cc:'#7aa2ff', en:'Infinite Horizons', hi:'अनंत क्षितिज', who:'Class IX–X · Science 3D (विज्ञान)',
+    p:'3D models, simulators and curiosity labs for Class IX and X Science. Opens online.' },
+  { href:'https://anveshix.github.io/virtual-physics-lab/', ext:true, ic:'🔬', cc:'#9fe0b4', en:'Virtual Physics Lab', hi:'वर्चुअल भौतिकी लैब', who:'Class XII · Physics practicals (भौतिकी)',
+    p:'72 live experiment modules and the board practical list, with a lab notebook. Opens online.' },
+  { href:'https://anveshix.github.io/cbse-economics-simulator/', ext:true, ic:'📈', cc:'#c7793f', en:'CBSE Economics Simulator', hi:'अर्थशास्त्र सिम्युलेटर', who:'Class XI–XII · Economics (अर्थशास्त्र)',
+    p:'45 labs on demand and supply, national income, money, statistics and Indian economic development. Opens online.' }
+];
+const SECS = { '3d':['Jeevant Paath and 3D','जीवंत पाठ और 3D'], play:['Games and practice','खेल और अभ्यास'], online:['More apps online','इंटरनेट पर और ऐप'] };
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const card = a => `<a class="app${a.ext?' ext':''}" href="${a.href}" style="--cc:${a.cc}"${a.ext?' rel="noopener"':''}>
+  <span class="ic" aria-hidden="true">${a.ic}</span>
+  <h3>${esc(a.en)}<span lang="hi">${esc(a.hi)}</span></h3>
+  <span class="who">${esc(a.who)}</span>
+  <p>${esc(a.p)}</p>
+  <span class="go">${a.ext ? 'Open online (इंटरनेट पर खोलें) ↗' : 'Open (खोलें) →'}</span></a>`;
+let html='', open=false;
+for (const a of APPS) {
+  if (a.sec) { if (open) html += '</div>'; html += `<h2>${esc(SECS[a.sec][0])} <small lang="hi">${esc(SECS[a.sec][1])}</small></h2><div class="grid">`; open = true; }
+  else html += card(a);
+}
+$('apps').innerHTML = html + (open ? '</div>' : '');
+
+function toast(t){const el=$('toast');el.textContent=t;el.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>el.classList.remove('on'),2600)}
+function net(){const on=navigator.onLine;$('net').textContent=on?'● Online (ऑनलाइन)':'● Offline (ऑफ़लाइन): the apps still work';$('net').className='pill '+(on?'ok':'off')}
+addEventListener('online',net);addEventListener('offline',net);net();
+
+// Inside the Android app everything is already on the phone: hide the install help and the offline pills.
+if (window.Capacitor) { $('how').hidden = true; $('ready').hidden = false; }
+
+let deferred = null;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; $('install').hidden = false; });
+$('install').addEventListener('click', async () => {
+  if (!deferred) { $('how').open = true; $('how').scrollIntoView({behavior:'smooth'}); return; }
+  deferred.prompt(); const r = await deferred.userChoice.catch(() => null); deferred = null; $('install').hidden = true;
+  if (r && r.outcome === 'accepted') toast('Installed. Find PP Learn on your home screen.');
+});
+addEventListener('appinstalled', () => { $('install').hidden = true; });
+
+if ('serviceWorker' in navigator && !window.Capacitor) {
+  navigator.serviceWorker.ready.then(() => { $('ready').hidden = false; }).catch(() => {});
+  navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.type === 'updated') toast('Apps updated to the newest version (नया संस्करण)'); });
+}
+})();
+</script>
+<script src="assets/pwa.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Class XI Statistics for Economics: see correlation (सहसंबंध) build up month by month at a roadside chai stall, with a scatter diagram, Karl Pearson's r and a quick quiz.">
+<meta name="theme-color" content="#23392f">
+<link rel="manifest" href="../../manifest.webmanifest">
+<link rel="icon" href="../../icons/icon-192.png">
+<title>Correlation cutaway: the chai stall (सहसंबंध)</title>
+<style>
+:root{--ink:#1d2b33;--muted:#53636b;--sky:#8fc9ec;--chalk:#f4f1e6;--board:#23392f;--board2:#1b2e25;--wood:#7a4e26;--tin:#8f9ba3;--accent:#0b6e8a;--pos:#1f8a4c;--neg:#c2410c;--zero:#64748b;--card:#ffffff;--line:#d5dde1}
+*{box-sizing:border-box}
+body{margin:0;background:#e9eef0;color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI","Noto Sans","Noto Sans Devanagari",sans-serif}
+main{max-width:520px;margin:0 auto;padding:12px 12px 28px}
+h1{font-size:1.25rem;line-height:1.25;margin:4px 0 2px}
+.sub{margin:0 0 10px;color:var(--muted);font-size:.92rem}
+.stories{display:flex;gap:8px;overflow-x:auto;padding:2px 0 8px;scrollbar-width:none}
+.stories button{flex:0 0 auto;min-height:44px;padding:6px 12px;border-radius:22px;border:2px solid var(--line);background:#fff;color:var(--ink);font:600 .88rem/1.2 inherit;text-align:left}
+.stories button[aria-pressed="true"]{border-color:var(--accent);background:#e3f3f8;color:#064e63}
+.stories small{display:block;font-weight:500;color:var(--muted)}
+.scene{background:#fff;border-radius:14px;overflow:hidden;border:1px solid var(--line)}
+svg{display:block;width:100%;height:auto}
+.chalk{font-family:"Comic Sans MS","Segoe Print","Noto Sans",sans-serif}
+.controls{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+.controls button{min-height:44px;border-radius:10px;border:0;font:700 .95rem inherit;cursor:pointer}
+#play{background:var(--accent);color:#fff}
+#step{background:#d7ecf2;color:#064e63}
+.slider{grid-column:1/-1;background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+.slider label{display:flex;justify-content:space-between;font-weight:600;font-size:.9rem}
+.slider input{width:100%;height:32px;accent-color:var(--accent)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:0 0 10px}
+.card h2{font-size:1rem;margin:0 0 4px}
+.card p{margin:0}
+.rline{font-size:1.05rem;font-weight:700}
+.tag{display:inline-block;padding:2px 10px;border-radius:12px;font-size:.85rem;font-weight:700;color:#fff}
+.q .opts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.q button{min-height:44px;padding:6px 14px;border-radius:10px;border:2px solid var(--line);background:#fff;font:600 .92rem inherit;cursor:pointer}
+.q button.right{border-color:var(--pos);background:#e8f6ee}
+.q button.wrong{border-color:var(--neg);background:#fdeee6}
+.q .fb{margin-top:6px;font-weight:600}
+details{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:0 0 10px}
+summary{font-weight:700;cursor:pointer;min-height:32px}
+.work{overflow-x:auto}
+table{border-collapse:collapse;font-size:.8rem;width:100%;margin-top:8px}
+th,td{padding:3px 5px;text-align:right;border-bottom:1px solid #edf1f2;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+tfoot td{font-weight:700;border-top:2px solid var(--line)}
+.formula{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.85rem;background:#f3f6f7;border-radius:8px;padding:8px;margin-top:8px;overflow-x:auto}
+.note{font-size:.85rem;color:var(--muted)}
+footer{text-align:center;font-size:.78rem;font-style:italic;color:var(--muted);margin-top:18px}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #f59e0b;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.home{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;margin-bottom:4px;border-radius:999px;border:1px solid var(--line);background:#fff;color:var(--ink);text-decoration:none;font-weight:600;font-size:.9rem}
+.drop{transition:transform .45s cubic-bezier(.3,1.4,.6,1),opacity .3s}
+</style>
+</head>
+<body>
+<main>
+<a class="home" href="../../">🏠 All apps (सभी ऐप)</a>
+<h1>Correlation (सहसंबंध): inside the chai stall</h1>
+<p class="sub">Play a year at a roadside stall. Each month drops one chalk dot onto the blackboard in the cellar, and the gauge shows r.</p>
+
+<div class="stories" role="group" aria-label="Pick a story">
+  <button data-s="tea" aria-pressed="true">☕ Tea and heat<small>चाय और गर्मी</small></button>
+  <button data-s="kulfi" aria-pressed="false">🍦 Kulfi and heat<small>कुल्फ़ी और गर्मी</small></button>
+  <button data-s="rain" aria-pressed="false">☂️ Umbrellas and pakodas<small>छाते और पकौड़े</small></button>
+  <button data-s="paper" aria-pressed="false">📰 Papers and heat<small>अख़बार और गर्मी</small></button>
+</div>
+
+<div class="scene"><svg id="scene" viewBox="0 0 360 660" role="img" aria-labelledby="sceneTitle"><title id="sceneTitle">Cutaway of a chai stall: street on top, stall in the middle, blackboard cellar below</title></svg></div>
+
+<div class="controls">
+  <button id="play">▶ Play the year (साल चलाएँ)</button>
+  <button id="step">+1 month (एक महीना)</button>
+  <div class="slider">
+    <label for="mix"><span>Mixed-up days (दिन-प्रतिदिन का उतार-चढ़ाव)</span><span id="mixv">30%</span></label>
+    <input id="mix" type="range" min="0" max="100" step="10" value="30">
+    <p class="note">Real days are never perfectly regular: a wedding, a holiday, a closed shop. Push it up and watch the dots spread and r move toward 0.</p>
+  </div>
+</div>
+
+<div class="card" id="meaning" aria-live="polite"></div>
+
+<div class="card q" id="quiz"></div>
+
+<details>
+  <summary>Show the working (गणना देखें): Karl Pearson's r</summary>
+  <div class="work" id="work"></div>
+</details>
+
+<p class="note">The numbers are example data made for teaching, shaped like a year in the plains of North India. They are not survey results.</p>
+<footer>© PP Creations - Paras Pranav - PGT Comm.</footer>
+</main>
+
+<script>
+(() => {
+const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const MONTHS_HI = ['जन','फ़र','मार्च','अप्रै','मई','जून','जुला','अग','सित','अक्टू','नव','दिस'];
+const TEMP = [14,17,23,29,33,32,29,28,28,25,20,15];
+const RAIN = [15,20,15,10,20,110,260,250,160,30,5,8];
+const E1 = [0.3,-0.8,0.5,-0.2,0.9,-0.6,0.1,-0.9,0.7,-0.4,0.6,-0.1];
+const E2 = [-0.5,0.4,-0.9,0.6,-0.2,0.8,-0.7,0.3,-0.1,0.9,-0.4,0.2];
+const E4 = [0.6,-0.3,-0.8,0.9,-0.5,0.2,0.7,-0.9,0.1,0.4,-0.6,-0.2];
+
+const STORIES = {
+  tea: { x: 'Temperature °C', xh: 'तापमान', y: 'Cups of tea a day', yh: 'चाय के कप', unit: 'cups a day (कप / दिन)', icon: '☕', street: 'temp',
+    xs: k => TEMP.slice(), ys: k => TEMP.map((t,i) => Math.max(0, Math.round(260 - 5.5*t + E1[i]*k*60))) },
+  kulfi: { x: 'Temperature °C', xh: 'तापमान', y: 'Kulfis sold a day', yh: 'बिकी कुल्फ़ी', unit: 'kulfis a day (प्रति दिन)', icon: '🍦', street: 'temp',
+    xs: k => TEMP.slice(), ys: k => TEMP.map((t,i) => Math.max(0, Math.round(10*t - 120 + E2[i]*k*110))) },
+  rain: { x: 'Umbrellas sold', xh: 'बिके छाते', y: 'Pakoda plates sold', yh: 'पकौड़े की प्लेट', unit: 'plates a month (प्रति माह)', icon: '🍽️', street: 'rain', hidden: true,
+    xs: k => RAIN.map((r,i) => Math.max(0, Math.round(3 + r*0.12 + E1[i]*k*12))), ys: k => RAIN.map((r,i) => Math.max(0, Math.round(30 + r*0.35 + E2[i]*k*45))) },
+  paper: { x: 'Temperature °C', xh: 'तापमान', y: 'Newspapers sold', yh: 'बिके अख़बार', unit: 'papers a day (प्रति दिन)', icon: '📰', street: 'temp',
+    xs: k => TEMP.slice(), ys: k => TEMP.map((t,i) => Math.round(120 + E4[i]*(20 + 40*k))) }
+};
+
+let story = 'tea', mix = 0.3, shown = 12, timer = null;
+const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+
+function pearson(x, y) {
+  const n = x.length, mx = x.reduce((a,b)=>a+b,0)/n, my = y.reduce((a,b)=>a+b,0)/n;
+  let sxy=0, sxx=0, syy=0; const rows=[];
+  for (let i=0;i<n;i++){ const dx=x[i]-mx, dy=y[i]-my; sxy+=dx*dy; sxx+=dx*dx; syy+=dy*dy; rows.push([x[i],y[i],dx,dy,dx*dy,dx*dx,dy*dy]); }
+  return { r: sxx && syy ? sxy/Math.sqrt(sxx*syy) : 0, mx, my, sxy, sxx, syy, rows };
+}
+function words(r) {
+  const a = Math.abs(r);
+  const strength = a >= 0.9 ? ['very strong','बहुत प्रबल'] : a >= 0.7 ? ['strong','प्रबल'] : a >= 0.4 ? ['moderate','मध्यम'] : a >= 0.2 ? ['weak','दुर्बल'] : ['almost none','लगभग नहीं'];
+  const dir = a < 0.2 ? ['no clear','कोई स्पष्ट नहीं'] : r > 0 ? ['positive','धनात्मक'] : ['negative','ऋणात्मक'];
+  return { strength, dir, col: a < 0.2 ? 'var(--zero)' : r > 0 ? 'var(--pos)' : 'var(--neg)' };
+}
+const f1 = v => { const s = (Math.round(v*10)/10).toLocaleString('en-IN'); return s.replace('-', '−'); };
+const f2 = v => (v < 0 ? '−' : '') + Math.abs(v).toFixed(2);
+
+function draw() {
+  const S = STORIES[story];
+  const xs = S.xs(mix), ys = S.ys(mix);
+  const m = Math.max(0, shown - 1);
+  const xa = xs.slice(0, shown), ya = ys.slice(0, shown);
+  const P = pearson(xs, ys);              // the full year
+  const p = shown >= 3 ? pearson(xa, ya) : null;
+  const w = words(P.r);
+  const t = TEMP[m], rain = RAIN[m];
+  // Street (floor 1): the season.
+  const hot = (t - 12) / 22;              // 0 cool … 1 hot
+  const mixc = (a, b, u) => '#' + [0,2,4].map(j => Math.round(parseInt(a.substr(j,2),16)*(1-u) + parseInt(b.substr(j,2),16)*u).toString(16).padStart(2,'0')).join('');
+  const skyTop = story === 'rain' && rain > 60 ? '#7f93a3' : mixc('8fc9ec', 'f6c177', Math.max(0, Math.min(1, hot)));
+  let g = '';
+  g += `<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${skyTop}"/><stop offset="1" stop-color="#dff0f8"/></linearGradient>
+        <pattern id="brick" width="24" height="12" patternUnits="userSpaceOnUse"><rect width="24" height="12" fill="#b9785a"/><path d="M0 0H24M0 6H24M12 0V6M0 6V12M24 6V12" stroke="#9a5d43" stroke-width="1"/></pattern></defs>`;
+  g += `<rect x="0" y="0" width="360" height="150" fill="url(#sky)"/>`;
+  // sun or clouds/rain
+  if (story === 'rain') {
+    const drops = Math.round(rain / 12);
+    g += `<g fill="#eef3f6" opacity=".95"><ellipse cx="90" cy="38" rx="44" ry="16"/><ellipse cx="120" cy="30" rx="30" ry="14"/><ellipse cx="250" cy="44" rx="50" ry="17"/></g>`;
+    for (let i=0;i<drops;i++){ const x = 20 + (i*37)%320, y = 60 + (i*23)%60; g += `<line x1="${x}" y1="${y}" x2="${x-4}" y2="${y+12}" stroke="#3b82c4" stroke-width="2" stroke-linecap="round"/>`; }
+    g += `<g><rect x="8" y="8" width="158" height="26" rx="13" fill="#fff" stroke="#3b82c4"/><text x="87" y="26" text-anchor="middle" font-size="12" font-weight="700" fill="#1e40af">Rain ${rain} mm (वर्षा)</text></g>`;
+  } else {
+    const sr = 14 + hot*12;
+    g += `<circle cx="300" cy="40" r="${sr}" fill="#fcd34d" stroke="#f59e0b" stroke-width="3"/>`;
+    // thermometer
+    const th = 20 + hot*70;
+    g += `<g><rect x="18" y="14" width="16" height="104" rx="8" fill="#fff" stroke="#64748b" stroke-width="2"/><rect x="22" y="${114-th}" width="8" height="${th}" rx="4" fill="#dc2626"/><circle cx="26" cy="120" r="11" fill="#dc2626" stroke="#64748b" stroke-width="2"/>
+          <text x="42" y="34" font-size="20" font-weight="800" fill="#1d2b33">${t}°C</text><text x="42" y="52" font-size="12" fill="#334155">temperature (तापमान)</text></g>`;
+  }
+  g += `<text x="352" y="${story==='rain'?28:96}" text-anchor="end" font-size="15" font-weight="800" fill="#1d2b33">${MONTHS[m]} (${MONTHS_HI[m]})</text>`;
+  // road
+  g += `<rect x="0" y="134" width="360" height="16" fill="#6b7280"/><path d="M10 142H50M80 142H120M150 142H190M220 142H260M290 142H330" stroke="#f8fafc" stroke-width="2"/>`;
+  // Floor 2: the stall in cutaway (roof, wall cut open)
+  g += `<rect x="0" y="150" width="360" height="170" fill="url(#brick)"/>`;
+  g += `<path d="M0 150 L360 150 L345 172 L15 172 Z" fill="var(--tin)"/><path d="M15 172H345" stroke="#6b7780" stroke-width="2"/>`;
+  g += `<rect x="18" y="176" width="324" height="140" fill="#fdf8ee" stroke="#7a4e26" stroke-width="3"/>`;
+  g += `<text x="28" y="196" font-size="12" font-weight="700" fill="#7a4e26">THE STALL (दुकान), cut open</text>`;
+  // counter
+  g += `<rect x="18" y="282" width="324" height="34" fill="var(--wood)"/><rect x="18" y="278" width="324" height="6" fill="#5c3a1b"/>`;
+  // stove + kettle for tea/pakoda, matka for kulfi, bundle for papers
+  const y = ys[m];
+  const yMax = Math.max(...ys, 1);
+  const icons = Math.max(1, Math.round(y / yMax * 12));
+  if (story === 'kulfi') {
+    g += `<g><ellipse cx="70" cy="262" rx="30" ry="18" fill="#b45309"/><rect x="50" y="232" width="40" height="30" rx="8" fill="#b45309"/><ellipse cx="70" cy="232" rx="22" ry="6" fill="#7c2d12"/><text x="70" y="300" text-anchor="middle" font-size="11" fill="#fff" font-weight="700">matka (मटका)</text></g>`;
+  } else if (story === 'paper') {
+    g += `<g><rect x="42" y="238" width="58" height="40" fill="#e5e7eb" stroke="#9ca3af"/><path d="M48 248H94M48 256H94M48 264H80" stroke="#6b7280" stroke-width="2"/><text x="71" y="300" text-anchor="middle" font-size="11" fill="#fff" font-weight="700">bundle (गड्डी)</text></g>`;
+  } else {
+    g += `<g><rect x="44" y="250" width="54" height="28" rx="4" fill="#334155"/><path d="M52 250 q6 -10 12 0 q6 -10 12 0 q6 -10 12 0" fill="none" stroke="#f97316" stroke-width="3"/>
+          <path d="M56 228 h30 l-4 22 h-22 z" fill="#9ca3af" stroke="#4b5563" stroke-width="2"/><path d="M86 232 q12 2 8 12" fill="none" stroke="#4b5563" stroke-width="3"/>
+          <path d="M62 222 q4 -8 0 -14 M72 222 q4 -8 0 -14" stroke="#cbd5e1" stroke-width="2" fill="none" opacity=".8"/>
+          <text x="71" y="300" text-anchor="middle" font-size="11" fill="#fff" font-weight="700">${story==='rain'?'kadhai (कढ़ाई)':'kettle (केतली)'}</text></g>`;
+  }
+  // stack of sold items: rows of small cups
+  for (let i=0;i<icons;i++){ const cx = 124 + (i%4)*26, cy = 272 - Math.floor(i/4)*24;
+    g += `<text x="${cx}" y="${cy}" font-size="19" text-anchor="middle">${S.icon}</text>`; }
+  g += `<g><rect x="232" y="198" width="104" height="44" rx="8" fill="#fff" stroke="#7a4e26" stroke-width="2"/><text x="284" y="222" text-anchor="middle" font-size="20" font-weight="800" fill="#1d2b33">${y}</text><text x="284" y="237" text-anchor="middle" font-size="10" fill="#475569">${esc(S.unit)}</text></g>`;
+  if (story === 'rain') g += `<g><rect x="232" y="248" width="104" height="26" rx="8" fill="#e0ecfb" stroke="#3b82c4"/><text x="284" y="266" text-anchor="middle" font-size="12" font-weight="700" fill="#1e40af">☂️ ${xs[m]} umbrellas</text></g>`;
+  // pipe down to the cellar
+  g += `<rect x="330" y="316" width="12" height="40" fill="#94a3b8"/>`;
+  // Floor 3: the blackboard cellar
+  const B = { x0: 46, x1: 336, y0: 612, y1: 470 };
+  g += `<rect x="0" y="320" width="360" height="340" fill="#3f4a52"/>`;
+  g += `<rect x="10" y="330" width="340" height="322" rx="6" fill="#7a4e26"/><rect x="16" y="336" width="328" height="310" rx="4" fill="var(--board)"/>`;
+  g += `<text class="chalk" x="26" y="356" font-size="13" fill="var(--chalk)" opacity=".9">Cellar blackboard (श्यामपट): scatter diagram</text>`;
+  // axes in chalk
+  const xmin = Math.min(...xs), xmaxv = Math.max(...xs), ymin = Math.min(...ys), ymaxv = Math.max(...ys);
+  const px = v => B.x0 + (v - xmin) / ((xmaxv - xmin) || 1) * (B.x1 - B.x0 - 14) + 7;
+  const py = v => B.y0 - (v - ymin) / ((ymaxv - ymin) || 1) * (B.y0 - B.y1 - 14) - 7;
+  g += `<path d="M${B.x0} ${B.y1-6} V${B.y0} H${B.x1}" stroke="var(--chalk)" stroke-width="2" fill="none" opacity=".85"/>`;
+  g += `<text class="chalk" x="${B.x1}" y="${B.y0+18}" text-anchor="end" font-size="11" fill="var(--chalk)">${esc(S.x)} (${esc(S.xh)}) →</text>`;
+  g += `<text class="chalk" transform="translate(${B.x0-10},${B.y0}) rotate(-90)" font-size="11" fill="var(--chalk)">${esc(S.y)} →</text>`;
+  // mean lines once the year is in
+  if (shown === 12) {
+    g += `<line x1="${px(P.mx)}" y1="${B.y1}" x2="${px(P.mx)}" y2="${B.y0}" stroke="#fde68a" stroke-dasharray="4 5" opacity=".6"/><line x1="${B.x0}" y1="${py(P.my)}" x2="${B.x1}" y2="${py(P.my)}" stroke="#fde68a" stroke-dasharray="4 5" opacity=".6"/>`;
+  }
+  for (let i=0;i<shown;i++){
+    const isNew = i === shown - 1 && !reduce;
+    g += `<g class="${isNew?'drop':''}" ${isNew?'id="newdot"':''} style="${isNew?'transform:translateY(-60px);opacity:0':''}"><circle cx="${px(xs[i])}" cy="${py(ys[i])}" r="6" fill="${i === shown - 1 ? '#fde68a' : 'var(--chalk)'}" opacity=".92"/>${i === shown - 1 ? `<text class="chalk" x="${px(xs[i]) > 290 ? px(xs[i]) - 9 : px(xs[i]) + 9}" y="${py(ys[i]) - 8}" text-anchor="${px(xs[i]) > 290 ? 'end' : 'start'}" font-size="11" fill="#fde68a">${MONTHS[i]}</text>` : ''}</g>`;
+  }
+  // gauge (r meter) in the cellar corner
+  const rr = p ? p.r : 0, ang = Math.PI * (1 - (rr + 1) / 2);
+  const gx = 292, gy = 428, R = 32;
+  g += `<g><path d="M${gx-R} ${gy} A${R} ${R} 0 0 1 ${gx+R} ${gy}" fill="#0f1f18" stroke="var(--chalk)" stroke-width="2"/>
+        <path d="M${gx-R} ${gy} A${R} ${R} 0 0 1 ${gx-R*Math.cos(Math.PI/3)} ${gy-R*Math.sin(Math.PI/3)}" stroke="#f97316" stroke-width="5" fill="none"/>
+        <path d="M${gx+R*Math.cos(Math.PI/3)} ${gy-R*Math.sin(Math.PI/3)} A${R} ${R} 0 0 1 ${gx+R} ${gy}" stroke="#4ade80" stroke-width="5" fill="none"/>
+        <line x1="${gx}" y1="${gy}" x2="${gx + (R-6)*Math.cos(ang)}" y2="${gy - (R-6)*Math.sin(ang)}" stroke="#fde68a" stroke-width="3" stroke-linecap="round" style="transition:all .4s"/>
+        <circle cx="${gx}" cy="${gy}" r="4" fill="#fde68a"/>
+        <text class="chalk" x="${gx-R}" y="${gy+13}" font-size="10" fill="var(--chalk)" text-anchor="middle">−1</text><text class="chalk" x="${gx}" y="${gy-R-6}" font-size="10" fill="var(--chalk)" text-anchor="middle">0</text><text class="chalk" x="${gx+R}" y="${gy+13}" font-size="10" fill="var(--chalk)" text-anchor="middle">+1</text>
+        </g><text class="chalk" x="26" y="404" font-size="26" font-weight="700" fill="#fde68a">r = ${p ? f2(p.r) : '…'}</text><text class="chalk" x="26" y="422" font-size="10" fill="var(--chalk)" opacity=".8">${shown < 12 ? shown + ' of 12 months' : 'whole year (पूरा साल)'}</text>`;
+  if (S.hidden) g += `<g><rect x="24" y="432" width="206" height="22" rx="11" fill="#1e40af"/><text x="127" y="447" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">Hidden cause: rain (छिपा कारण: वर्षा)</text></g>`;
+  $('scene').innerHTML = `<title id="sceneTitle">Cutaway of a chai stall in ${MONTHS[m]}: street on top, stall in the middle, blackboard cellar with ${shown} dots below</title>` + g;
+  const nd = document.getElementById('newdot');
+  if (nd) requestAnimationFrame(() => requestAnimationFrame(() => { nd.style.transform = 'translateY(0)'; nd.style.opacity = '1'; }));
+  // Meaning card (full year r).
+  const msg = {
+    tea: 'Hotter months, fewer cups. As one value goes up the other goes down, so the correlation is negative.',
+    kulfi: 'Hotter months, more kulfi. Both values rise together, so the correlation is positive.',
+    rain: 'Umbrella sales and pakoda sales rise together, yet umbrellas do not make anyone hungry. Rain drives both. Correlation does not prove that one thing causes the other.',
+    paper: 'The heat has nothing to do with how many papers people buy, so the dots form a shapeless cloud.'
+  }[story];
+  const msgHi = {
+    tea: 'गर्म महीने, कम कप। एक मान बढ़ने पर दूसरा घटता है, इसलिए सहसंबंध ऋणात्मक है।',
+    kulfi: 'गर्म महीने, ज़्यादा कुल्फ़ी। दोनों मान साथ बढ़ते हैं, इसलिए सहसंबंध धनात्मक है।',
+    rain: 'छाते और पकौड़े साथ बढ़ते हैं, पर छाते से भूख नहीं लगती। दोनों का कारण वर्षा है। सहसंबंध यह सिद्ध नहीं करता कि एक चीज़ दूसरी का कारण है।',
+    paper: 'गर्मी का अख़बार की बिक्री से कोई संबंध नहीं, इसलिए बिंदु एक बेढंगा बादल बनाते हैं।'
+  }[story];
+  $('meaning').innerHTML = `<h2>Whole year: <span class="tag" style="background:${w.col}">${w.strength[0]} ${w.dir[0]} (${w.strength[1]} ${w.dir[1]})</span></h2>
+    <p class="rline">r = ${f2(P.r)}</p><p>${esc(msg)}</p><p class="note">${esc(msgHi)}</p>`;
+  // Working.
+  const sumX = xs.reduce((a,b)=>a+b,0), sumY = ys.reduce((a,b)=>a+b,0);
+  $('work').innerHTML = `<table><thead><tr><th>Month</th><th>X</th><th>Y</th><th>x = X−X̄</th><th>y = Y−Ȳ</th><th>xy</th><th>x²</th><th>y²</th></tr></thead><tbody>
+    ${P.rows.map((r,i)=>`<tr><td>${MONTHS[i]}</td><td>${r[0]}</td><td>${r[1]}</td><td>${f1(r[2])}</td><td>${f1(r[3])}</td><td>${f1(r[4])}</td><td>${f1(r[5])}</td><td>${f1(r[6])}</td></tr>`).join('')}
+    </tbody><tfoot><tr><td>Σ</td><td>${sumX}</td><td>${sumY}</td><td>0</td><td>0</td><td>${f1(P.sxy)}</td><td>${f1(P.sxx)}</td><td>${f1(P.syy)}</td></tr></tfoot></table>
+    <div class="formula">X̄ = ${sumX} ÷ 12 = ${f1(P.mx)}, Ȳ = ${sumY} ÷ 12 = ${f1(P.my)}<br>r = Σxy ÷ √(Σx² × Σy²)<br>r = ${f1(P.sxy)} ÷ √(${f1(P.sxx)} × ${f1(P.syy)}) = <b>${f2(P.r)}</b></div>
+    <p class="note">X: ${esc(S.x)} (${esc(S.xh)}). Y: ${esc(S.y)} (${esc(S.yh)}). r always lies between −1 and +1.</p>`;
+}
+
+const Q = {
+  q: 'Look at the blackboard in the tea story. As the months get hotter, which way do the chalk dots go?',
+  qh: 'चाय वाली कहानी में श्यामपट देखें। महीने जितने गर्म होते हैं, चॉक के बिंदु किस ओर जाते हैं?',
+  opts: [['Down to the right (दाएँ नीचे)', true, 'Right. Down to the right means negative correlation.'], ['Up to the right (दाएँ ऊपर)', false, 'Look again: the hot months sit low on the board.'], ['No pattern (कोई पैटर्न नहीं)', false, 'The dots hug a line, so there is a clear pattern.']]
+};
+function quiz() {
+  $('quiz').innerHTML = `<h2>Look and answer (देखकर बताइए)</h2><p>${esc(Q.q)}</p><p class="note">${esc(Q.qh)}</p><div class="opts">${Q.opts.map((o,i)=>`<button data-i="${i}">${esc(o[0])}</button>`).join('')}</div><p class="fb" aria-live="polite"></p>`;
+  $('quiz').querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+    const o = Q.opts[+b.dataset.i];
+    $('quiz').querySelectorAll('button').forEach(x => x.classList.remove('right','wrong'));
+    b.classList.add(o[1] ? 'right' : 'wrong');
+    $('quiz').querySelector('.fb').textContent = o[2];
+  }));
+}
+
+function stop() { if (timer) { clearInterval(timer); timer = null; $('play').textContent = '▶ Play the year (साल चलाएँ)'; } }
+$('play').addEventListener('click', () => {
+  if (timer) return stop();
+  shown = 1; draw();
+  $('play').textContent = '⏸ Pause (रोकें)';
+  timer = setInterval(() => { if (shown >= 12) return stop(); shown++; draw(); }, reduce ? 250 : 750);
+});
+$('step').addEventListener('click', () => { stop(); shown = shown >= 12 ? 1 : shown + 1; draw(); });
+$('mix').addEventListener('input', e => { mix = +e.target.value / 100; $('mixv').textContent = e.target.value + '%'; draw(); });
+document.querySelectorAll('.stories button').forEach(b => b.addEventListener('click', () => {
+  stop(); story = b.dataset.s; shown = 12;
+  document.querySelectorAll('.stories button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+  draw();
+}));
+quiz(); draw();
+})();
+</script>
+<script src="../../assets/pwa.js" defer></script>
+</body>
+</html>

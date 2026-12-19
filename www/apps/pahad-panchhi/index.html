@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Where mountains learn to fly</title>
+<meta name="description" content="A living landscape where layered snowy mountain ranges above a still lake dissolve into a GPU swarm of hundreds of thousands of grains. The swarm flies as a bird murmuration, gathers into a giant soaring bird, then into a floating mountain, and lands back as the range while the sky turns from morning to sunset. Tap a mountain to free its birds, type a line to write it in the sky. Like a nature screensaver or generative art piece.">
+<meta name="theme-color" content="#1f2a50">
+<link rel="manifest" href="../../manifest.webmanifest">
+<link rel="icon" href="../../icons/icon-192.png">
+<link rel="stylesheet" href="../../fonts/fonts.css">
+<style>
+:root{color-scheme:light;--ink:#f3eee8;--panel:rgba(14,19,40,.74);--accent:#ffb36b}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#9fb3d6}
+body{font:16px/1.5 Mukta,system-ui,sans-serif;color:var(--ink)}
+#stage{position:fixed;inset:0;touch-action:none;cursor:crosshair;
+  background:linear-gradient(#5d84c6 0%,#a4bbe0 45%,#f3d8c0 76%,#35466c 79%,#1d2742 100%)}
+#stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#boids{pointer-events:none}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.tag{position:fixed;top:6px;left:8px;margin:0;font-size:14px;font-weight:600;color:#1f2a50;opacity:.85;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 8px;text-decoration:none;z-index:5}
+.ui{position:fixed;left:0;right:0;bottom:30px;display:flex;flex-direction:column;align-items:center;gap:10px;padding:0 16px;pointer-events:none}
+.ui>*{pointer-events:auto}
+#hint{margin:0;font-size:14px;color:#eef1fb;text-shadow:0 1px 6px rgba(0,0,0,.45);text-align:center;transition:opacity .6s}
+.row{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px;background:var(--panel);padding:8px;border-radius:18px;max-width:100%}
+button,input{font:inherit;font-size:16px}
+button{min-height:44px;padding:0 18px;border:0;border-radius:12px;background:#f3eee8;color:#151b36;font-weight:600;cursor:pointer}
+button:hover{background:#fff}
+button:focus-visible,input:focus-visible,.auto:focus-within{outline:3px solid var(--accent);outline-offset:2px}
+#fly{background:var(--accent);color:#2a1406}
+#fly:hover{background:#ffc78f}
+.auto{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;border-radius:12px;cursor:pointer;font-size:15px}
+.auto input{width:20px;height:20px;accent-color:var(--accent)}
+form{display:flex;gap:6px;margin:0}
+#sky{width:min(62vw,250px);min-height:44px;padding:0 12px;border:1px solid rgba(243,238,232,.35);border-radius:12px;background:rgba(255,255,255,.08);color:var(--ink)}
+#sky::placeholder{color:rgba(243,238,232,.65)}
+.credit{position:fixed;right:12px;bottom:6px;margin:0;font-size:12px;font-style:italic;color:rgba(240,242,250,.78);pointer-events:none}
+#note{position:fixed;top:14px;right:16px;margin:0;max-width:320px;font-size:13px;color:#1f2a50;text-align:right}
+#fps{position:fixed;top:40px;left:16px;font-size:13px;color:#1f2a50}
+.still-page,.still-mirror{position:absolute;inset:0;width:100%;height:100%}
+@media (max-width:600px){.ui{bottom:26px}.row{border-radius:16px}#hint{font-size:13px}button{padding:0 14px}}
+@media (prefers-reduced-motion:reduce){#hint{transition:none}}
+</style>
+</head>
+<body>
+<h1 class="sr">Where mountains learn to fly (जहाँ पहाड़ उड़ना सीखते हैं)</h1>
+<div id="stage" aria-label="Mountains and lake scene. Tap a mountain to free its birds.">
+  <canvas id="gl"></canvas>
+  <canvas id="boids" aria-hidden="true"></canvas>
+</div>
+<a class="tag" href="../../" aria-label="All apps (सभी ऐप). This scene: Pahad aur Panchhi">🏠 Pahad aur Panchhi (पहाड़ और पंछी)</a>
+<p id="note" hidden></p>
+<div id="fps" hidden></div>
+<div class="ui">
+  <p id="hint">Tap a mountain to set its birds free (पहाड़ छुएँ, पंछी उड़ेंगे)</p>
+  <div class="row">
+    <button id="fly" type="button">Fly the mountains (पहाड़ उड़ाएँ)</button>
+    <label class="auto"><input type="checkbox" id="auto" checked> Auto flight (अपने-आप)</label>
+    <form id="write">
+      <label for="sky" class="sr">Write in the sky</label>
+      <input id="sky" maxlength="42" placeholder="Write in the sky (आसमान में लिखें)" autocomplete="off">
+      <button type="submit">Write (लिखें)</button>
+    </form>
+  </div>
+</div>
+<p class="credit">© PP Creations - Paras Pranav - PGT Comm.</p>
+
+<!-- ============ Shaders (GLSL ES 3.00). COMMON is prepended to every fragment/vertex shader except the quad VS. ============ -->
+<script type="x-shader" id="s-common">
+#version 300 es
+precision highp float; precision highp sampler2D; precision highp int;
+uvec3 pcg3(uvec3 v){v=v*1664525u+1013904223u;v.x+=v.y*v.z;v.y+=v.z*v.x;v.z+=v.x*v.y;v^=v>>16u;v.x+=v.y*v.z;v.y+=v.z*v.x;v.z+=v.x*v.y;return v;}
+vec3 h3(ivec2 p,int s){return vec3(pcg3(uvec3(uint(p.x),uint(p.y),uint(s))))/4294967295.0;}
+float hs(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+  return mix(mix(hs(i),hs(i+vec2(1.,0.)),f.x),mix(hs(i+vec2(0.,1.)),hs(i+vec2(1.,1.)),f.x),f.y);}
+</script>
+
+<!-- Flock shapes shared by the simulation and the grain renderer -->
+<script type="x-shader" id="s-shapes">
+uniform vec2 uSize; uniform float uD,uTime,uMix; uniform int uShapeA,uShapeB;
+// 1) murmuration ribbon: a long twisting sheet along a wandering path (from the Flock Engine)
+vec3 pathR(float t){
+  return vec3(uSize.x*(0.52+0.25*sin(t*0.61+0.3)+0.08*sin(t*1.37+1.7)),
+              uSize.y*(0.38+0.17*sin(t*0.83+2.1)+0.07*sin(t*1.91+0.4)),
+              uD*(-0.10+0.20*sin(t*0.47+4.0)+0.08*sin(t*1.13+1.0)));}
+vec3 flock(vec3 q,float br,float time){
+  float t=time*0.80;
+  float L=0.96+0.22*sin(time*0.23+1.0);
+  float part=br*(0.5+0.5*sin(time*0.29+0.6));
+  float tt=t-q.x*L+part*0.55;
+  vec3 C=pathR(tt);
+  vec3 T=normalize(pathR(tt+0.06)-C);
+  vec3 N=normalize(cross(T,vec3(0.,0.,1.))+vec3(1e-4,0.,0.));
+  vec3 B=cross(T,N);
+  float ph=1.5*sin(tt*0.8+0.5)+q.x*1.5+time*0.17+part*1.9;
+  vec3 N2=cos(ph)*N+sin(ph)*B, B2=cos(ph)*B-sin(ph)*N;
+  float m=min(uSize.x,uSize.y);
+  float taper=1.0-0.6*q.x*q.x;
+  float wd=m*0.60*(0.78+0.22*sin(tt*1.6+1.0))*taper*(1.-0.35*part);
+  float th=m*0.06*taper;
+  float wave=m*0.12*sin(q.y*3.2+q.x*2.8-time*2.1)*taper;
+  return C+N2*(q.y*wd+part*m*0.16)+B2*(q.z*th+wave);}
+// 2) a giant soaring bird seen from below: wings fold with a wave, primaries spread like fingers
+vec3 birdC(float t){
+  return vec3(uSize.x*(0.5+0.28*sin(t*0.23+0.4)+0.04*sin(t*0.61)),
+              uSize.y*(0.31+0.05*sin(t*0.41+1.3)),
+              uD*(-0.06+0.10*sin(t*0.29+2.0)));}
+vec3 birdT(vec3 r,vec3 r2,float time){
+  vec3 C=birdC(time);
+  vec2 dv=birdC(time+0.6).xy-C.xy;
+  vec2 fw=normalize(vec2(clamp(dv.x/(0.02*uSize.x),-1.,1.)*0.45,-1.));
+  vec2 sd=vec2(-fw.y,fw.x);
+  float m=min(uSize.x,uSize.y);
+  float hs2=m*0.36*(uSize.x>uSize.y?1.2:1.0);
+  float ph=time*2.3;
+  vec3 L;
+  float part=r2.x;
+  if(part<0.70){
+    float u=r.x*2.-1.; float au=abs(u); float sg=u<0.?-1.:1.;
+    float th=0.72*sin(ph-au*1.4)-0.12;
+    float lead=hs2*(0.10*(1.-au)+0.06*sin(au*3.14159));
+    float chord=hs2*0.30*(1.-0.62*au);
+    float x=au*hs2;
+    float y=lead-chord*r.y;
+    if(au>0.74){
+      float k=floor(r.z*5.);
+      float tt=(au-0.74)/0.26;
+      float ang=(k-2.)*0.17;
+      x=0.74*hs2+tt*hs2*0.36*cos(ang);
+      y=lead-chord*(0.12+0.18*k)-tt*hs2*0.36*sin(ang)+(r.y-0.5)*hs2*0.025;
+    }
+    L=vec3(sg*x*cos(th),y,x*sin(th));
+  } else if(part<0.84){
+    float a=r.x*6.2832; float rr=sqrt(r.y);
+    float yy=mix(-0.42,0.28,r.z)*hs2;
+    float e=(yy/hs2+0.07)/0.36;
+    float wdt=hs2*0.075*max(1.-e*e,0.);
+    L=vec3(cos(a)*rr*wdt,yy,sin(a)*rr*wdt*0.6);
+  } else if(part<0.88){
+    float a=r.x*6.2832; float rr=sqrt(r.y)*hs2*0.055;
+    L=vec3(cos(a)*rr,hs2*0.33+sin(a)*rr,0.);
+  } else if(part<0.97){
+    float s=r.y; float fan=r.x*2.-1.;
+    L=vec3(fan*hs2*(0.05+0.16*s),-hs2*(0.40+0.30*s)-abs(fan)*hs2*0.02,0.);
+  } else {
+    L=(r-0.5)*hs2*vec3(2.6,1.2,0.8);
+  }
+  vec2 xy=C.xy+sd*L.x+fw*L.y;
+  return vec3(xy,C.z+L.z);}
+// 3) a floating mountain island in the sky
+float ridgeF(float x){
+  float h=0.;
+  h=max(h,1.00*pow(max(0.,1.-abs(x+0.05)/0.42),1.25));
+  h=max(h,0.72*pow(max(0.,1.-abs(x-0.42)/0.34),1.2));
+  h=max(h,0.58*pow(max(0.,1.-abs(x+0.55)/0.32),1.2));
+  h=max(h,0.40*pow(max(0.,1.-abs(x-0.80)/0.22),1.1));
+  h+=0.035*sin(x*41.)+0.02*sin(x*97.+1.);
+  return clamp(h,0.,1.1);}
+vec3 peakT(vec3 r,vec3 r2,float time){
+  float hw=min(uSize.x*0.40,uSize.y*0.62);
+  float hh=min(uSize.y*0.24,hw*0.55);
+  float cx=uSize.x*0.5+uSize.x*0.03*sin(time*0.21);
+  float by=uSize.y*0.46+uSize.y*0.012*sin(time*0.6);
+  float x=r.x*2.-1.;
+  float y;
+  if(r2.x<0.72){y=by-hh*ridgeF(x)*pow(r.y,0.8);}
+  else{float dep=pow(max(0.,1.-x*x),1.6)*hh*0.42*(0.8+0.2*sin(x*13.));y=by+dep*pow(r.y,0.6);}
+  float z=(r.z-0.5)*hw*0.18+uD*0.04*sin(time*0.17+x*2.);
+  return vec3(cx+x*hw,y,z);}
+float member(ivec2 tc){return step(h3(tc,7).x,0.74);}
+float stagger(ivec2 tc){return smoothstep(0.,1.,uMix*1.7-h3(tc,8).x*0.7);}
+float crispOf(int s){return s==0?0.:1.;}
+vec3 shapeAt(int s,vec3 q,float br,vec3 r,vec3 r2,float time){
+  if(s==1) return birdT(r,r2,time);
+  if(s==2) return peakT(r,r2,time);
+  return flock(q,br,time);}
+</script>
+
+<script type="x-shader" id="s-quad-vs">
+#version 300 es
+void main(){vec2 p=vec2(float(gl_VertexID&1),float(gl_VertexID>>1))*4.-1.;gl_Position=vec4(p,0.,1.);}
+</script>
+
+<!-- One step for every grain: home spring vs flock spring, blended by the fly/land wave -->
+<script type="x-shader" id="s-sim">
+uniform sampler2D uPos,uVel;
+uniform vec2 uOrigin; uniform float uCell,uDt,uFlyT,uLandT;
+uniform vec4 uPtr,uKick;
+layout(location=0) out vec4 oPos; layout(location=1) out vec4 oVel;
+void main(){
+  ivec2 tc=ivec2(gl_FragCoord.xy);
+  vec3 o=texelFetch(uPos,tc,0).xyz; vec4 v4=texelFetch(uVel,tc,0); vec3 v=v4.xyz; float wait=v4.w;
+  vec2 home=(vec2(tc)+0.5)*uCell;
+  vec3 r=h3(tc,1), r2=h3(tc,2);
+  float f=0.;
+  if(uFlyT>=0.){float d=length(home-uOrigin)/2100.+r.x*r.x*0.9; f=smoothstep(0.,0.5,uFlyT-d);}
+  if(uLandT>=0.){float d=0.85*(1.-home.y/uSize.y)+r.x*0.5; f=1.-smoothstep(0.,0.3,uLandT-d);}
+  vec3 P=vec3(home,0.)+o;
+  float dist=length(o);
+  vec3 des=dist>1e-4?-o/dist*min(1500.,dist*9.+60.):vec3(0.);
+  vec3 aH=(des-v)*14.;
+  float arc=min(dist,160.)*smoothstep(3.,30.,dist);
+  aH+=vec3(0.,0.,arc*9.);
+  if(wait>0.){aH=-v*3.; wait=max(wait-uDt,0.);}
+  vec3 aF=vec3(0.);
+  if(f>0.){
+    vec3 q=vec3(r.x*2.-1.,r.y+r2.y-1.,r.z+r2.z-1.);
+    q.x=sign(q.x)*pow(abs(q.x),1.2);
+    if(r2.x<0.025) q*=1.0+0.9*(1.-r2.x/0.025);
+    float br=step(0.66,h3(tc,4).x);
+    vec3 r5=h3(tc,5), r6=h3(tc,6);
+    vec3 tgt; float cr=0.;
+    if(member(tc)>0.5){
+      float mm=stagger(tc);
+      vec3 tA=shapeAt(uShapeA,q,br,r5,r6,uTime);
+      vec3 tB=uShapeB==uShapeA?tA:shapeAt(uShapeB,q,br,r5,r6,uTime);
+      tgt=mix(tA,tB,mm);
+      cr=mix(crispOf(uShapeA),crispOf(uShapeB),mm);
+    } else tgt=flock(q,br,uTime);
+    float k=mix(9.,24.,r.y)*mix(1.,2.6,cr);
+    aF=k*(tgt-P)-2.*sqrt(k)*0.85*v;
+    aF+=vec3(sin(P.y*0.013+uTime*1.3+r.z*6.),sin(P.x*0.011-uTime*1.1+r.x*6.),sin((P.x+P.y)*0.009+uTime*0.9))*240.*(1.-0.8*cr);
+    float s=uD/max(uD-P.z,uD*0.25); vec2 scr=uSize*0.5+(P.xy-uSize*0.5)*s; vec2 dp=scr-uPtr.xy; float dl=length(dp);
+    if(uPtr.z>0.&&dl<uPtr.w){float w=1.-dl/uPtr.w; aF.xy+=dp/max(dl,1.)*w*w*uPtr.z; aF.z+=(r.z-0.5)*w*uPtr.z;}
+  }
+  vec3 a=mix(aH,aF,f);
+  float lift=f*(1.-f)*4.;
+  a+=lift*((r2-0.5)*vec3(2400.,2000.,3200.)+vec3(0.,-1300.,900.));
+  if(uKick.w>0.&&f<0.01){
+    vec2 dk=home-uKick.xy; float dl=length(dk);
+    if(dl<uKick.z){float w=1.-dl/uKick.z; w*=w;
+      v+=vec3(dk/max(dl,1.)*(400.+900.*r.y)+vec2(0.,-700.-1600.*r.z),900.+1500.*r.x)*w*uKick.w;
+      wait=max(wait,(0.25+0.55*r2.z)*w);}
+  }
+  v+=a*uDt; float sp=length(v); if(sp>2600.) v*=2600./sp;
+  o+=v*uDt;
+  if(f<0.002&&length(o)<1.1&&wait<=0.&&length(v)<40.){o=vec3(0.);v=vec3(0.);}
+  oPos=vec4(o,f); oVel=vec4(v,f>0.5?0.:wait);
+}
+</script>
+
+<!-- A new line written in the sky: only grains whose pixels changed shake loose -->
+<script type="x-shader" id="s-diff">
+uniform sampler2D uPos,uVel,uPage,uPrev; uniform vec2 uSize; uniform float uCell; uniform int uSeed;
+layout(location=0) out vec4 oPos; layout(location=1) out vec4 oVel;
+float changed(vec2 uv){vec4 a=texture(uPage,uv),b=texture(uPrev,uv);return smoothstep(0.06,0.2,length(a-b));}
+void main(){
+  ivec2 tc=ivec2(gl_FragCoord.xy); vec4 o=texelFetch(uPos,tc,0); vec4 v=texelFetch(uVel,tc,0);
+  vec2 home=(vec2(tc)+0.5)*uCell; vec2 uv=home/uSize;
+  float ch=changed(uv);
+  for(int i=0;i<16;i++){float fi=float(i)+0.5; float rr=sqrt(fi/16.)*26.; float an=fi*2.39996;
+    ch=max(ch,changed((home+vec2(cos(an),sin(an))*rr)/uSize)*(1.-rr/30.));}
+  if(ch>0.05&&texture(uPage,uv).a>0.05&&o.w<0.5&&length(o.xyz)<5.){
+    vec3 r=h3(tc,uSeed); float ang=r.x*6.2832; float rad=(4.+26.*r.y*r.y)*ch;
+    o.xyz=vec3(cos(ang)*rad,sin(ang)*rad*0.6-rad*0.7,(8.+40.*r.z)*ch); v=vec4(0.,0.,0.,0.10*r.y*(1.-ch));
+  }
+  oPos=o; oVel=v;
+}
+</script>
+
+<!-- Each grain is a point coloured by the page pixel it came from -->
+<script type="x-shader" id="s-grain-vs">
+uniform sampler2D uPos,uVel,uPage; uniform ivec2 uGrid;
+uniform float uCell,uPx,uStride; uniform vec3 uInk,uGlow,uHaze;
+out vec4 vInk; out float vSoft; flat out vec2 vDir; flat out vec3 vGeo;
+void main(){
+  int id=gl_VertexID*int(uStride);
+  ivec2 tc=ivec2(id%uGrid.x,id/uGrid.x);
+  vec4 o=texelFetch(uPos,tc,0);
+  float d=length(o.xyz);
+  float away=smoothstep(1.0,4.0,d);
+  vec2 home=(vec2(tc)+0.5)*uCell;
+  vec4 ink=textureLod(uPage,home/uSize,0.);
+  if(away<=0.||ink.a<0.03){gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=1.;vInk=vec4(0.);vSoft=0.;vDir=vec2(1.,0.);vGeo=vec3(1.,0.,1.);return;}
+  vec3 P=vec3(home,0.)+o.xyz;
+  float s=uD/max(uD-P.z,uD*0.25);
+  vec2 scr=uSize*0.5+(P.xy-uSize*0.5)*s;
+  gl_Position=vec4(scr.x/uSize.x*2.-1.,1.-scr.y/uSize.y*2.,0.,1.);
+  vec3 r=h3(tc,3);
+  float air=smoothstep(1.0,6.0,d);
+  float fl=smoothstep(0.02,0.5,o.w);
+  float cr=member(tc)*mix(crispOf(uShapeA),crispOf(uShapeB),stagger(tc));
+  float size=uCell*uPx*mix(1.0,mix(1.0,(0.55+0.75*r.x*r.x)*mix(1.,0.9,cr)*pow(s,1.6),fl),air)*sqrt(uStride);
+  float al=away*mix(1.0,0.85,fl*air);
+  vec3 col=ink.rgb/max(ink.a,1e-3);
+  vec3 rib=mix(col,uInk,0.62);
+  vec3 shp=mix(col,uGlow,0.18)*1.08;
+  col=mix(col,mix(rib,shp,cr),fl*air);
+  size*=1.+(0.5*r.y-0.25)*air;
+  if(size<1.5){al*=size*size/2.25;size=1.5;}
+  vec3 v=texelFetch(uVel,tc,0).xyz;
+  vec2 sv=v.xy*s+(P.xy-uSize*0.5)*s*s*v.z/uD; float sp=length(sv);
+  float hl=min(sp*0.0045,2.0)*air*uPx*s;
+  float rad=size*0.5;
+  al*=1./(1.+1.27*hl/rad);
+  gl_PointSize=size+2.*hl;
+  vDir=sp>1.?sv/sp:vec2(1.,0.); vGeo=vec3(rad,hl,size+2.*hl);
+  float far=clamp(-P.z/uD,0.,1.)*air;
+  col=mix(col,uHaze,far*0.25);
+  vInk=vec4(col*ink.a,ink.a)*al*(1.-0.2*far); vSoft=air*fl;
+}
+</script>
+<script type="x-shader" id="s-grain-fs">
+#version 300 es
+precision highp float;
+in vec4 vInk; in float vSoft; flat in vec2 vDir; flat in vec3 vGeo;
+out vec4 o;
+void main(){vec2 p=(gl_PointCoord-0.5)*vGeo.z; float t=clamp(dot(p,vDir),-vGeo.y,vGeo.y);
+  float d=length(p-vDir*t); float w=mix(1.,1.-smoothstep(max(vGeo.x-0.9,0.),vGeo.x+0.35,d),vSoft); o=vInk*w;}
+</script>
+
+<!-- Sky: morning to sunset, sun, combed clouds, a few stars -->
+<script type="x-shader" id="s-sky">
+uniform vec2 uRes,uSize,uSun; uniform float uTime,uN,uWater;
+out vec4 o;
+float fbm(vec2 p){float s=0.,a=.5;for(int i=0;i<5;i++){s+=a*vn(p);p=p*2.03+vec2(17.1,9.2);a*=.5;}return s;}
+vec3 ramp4(float y,vec3 a,vec3 b,vec3 c,vec3 d){y=clamp(y,0.,1.);
+  return y<.45?mix(a,b,y/.45):(y<.8?mix(b,c,(y-.45)/.35):mix(c,d,(y-.8)/.2));}
+void main(){
+  vec2 p=vec2(gl_FragCoord.x/uRes.x*uSize.x,(1.-gl_FragCoord.y/uRes.y)*uSize.y);
+  float y=p.y/uWater;
+  vec3 dawn=ramp4(y,vec3(.36,.52,.78),vec3(.63,.74,.89),vec3(.95,.85,.78),vec3(1.,.87,.70));
+  vec3 dusk=ramp4(y,vec3(.07,.07,.20),vec3(.33,.15,.36),vec3(.90,.37,.32),vec3(1.,.63,.35));
+  vec3 c=mix(dawn,dusk,uN);
+  float m=min(uSize.x,uSize.y);
+  float d=length((p-uSun)/m);
+  vec3 sunC=mix(vec3(1.,.96,.86),vec3(1.,.58,.28),uN);
+  c+=sunC*(exp(-d*5.)*mix(.30,.55,uN)+exp(-d*18.)*.45);
+  float rad=mix(.032,.055,uN);
+  c=mix(c,mix(vec3(1.,.99,.95),vec3(1.,.80,.52),uN),1.-smoothstep(rad-.002,rad+.004,d));
+  vec2 cp=vec2(p.x/m*1.6+uTime*.012,p.y/m*6.5);
+  float cl=fbm(cp+vec2(fbm(cp*.7+uTime*.01)*1.4,0.));
+  float band=smoothstep(.10,.30,y)*(1.-smoothstep(.55,.85,y));
+  float cov=smoothstep(.52,.78,cl)*band;
+  vec3 cloudC=mix(vec3(1.,.93,.92),vec3(1.,.56,.45),uN);
+  vec3 cloudS=mix(vec3(.72,.75,.87),vec3(.42,.20,.38),uN);
+  vec3 cc=mix(cloudS,cloudC,smoothstep(.5,.9,cl+.25*exp(-d*3.)));
+  c=mix(c,cc,cov*.62);
+  if(uN>0.01){float h=hs(floor(p/3.));
+    float st=step(.9975,h)*(1.-smoothstep(0.,.42,y))*(1.-cov);
+    c+=vec3(st*uN*(.6+.4*sin(uTime*2.+h*90.)));}
+  o=vec4(c,1.);
+}
+</script>
+
+<!-- Composite: sky, resting page, flying flock, and the lake that mirrors all of it -->
+<script type="x-shader" id="s-comp">
+uniform sampler2D uSky,uPage,uPos,uAcc;
+uniform vec2 uRes,uSize,uSun; uniform float uTime,uN,uWater,uCell,uActive; uniform ivec2 uGrid;
+out vec4 o;
+vec3 scene(vec2 p){
+  vec2 uv=vec2(p.x/uSize.x,1.-p.y/uSize.y);
+  vec3 c=texture(uSky,uv).rgb;
+  vec4 pg=texture(uPage,p/uSize);
+  float home=1.;
+  if(uActive>.5){ivec2 tc=ivec2(clamp(floor(p/uCell),vec2(0.),vec2(uGrid)-1.));
+    home=1.-smoothstep(1.,4.,length(texelFetch(uPos,tc,0).xyz));}
+  vec3 warm=mix(vec3(1.),vec3(1.06,.80,.86),uN*.55);
+  c=c*(1.-pg.a*home)+pg.rgb*warm*home;
+  if(uActive>.5){vec4 a=texture(uAcc,uv); float cov=1.-exp(-3.6*a.a); c=mix(c,a.rgb/max(a.a,1e-4),cov);}
+  return c;
+}
+void main(){
+  vec2 p=vec2(gl_FragCoord.x/uRes.x*uSize.x,(1.-gl_FragCoord.y/uRes.y)*uSize.y);
+  vec3 c;
+  if(p.y<uWater){c=scene(p);}
+  else{
+    float dd=(p.y-uWater)/max(uSize.y-uWater,1.);
+    float w1=sin(p.y*.42-uTime*1.7+sin(p.x*.012+uTime*.35)*2.6);
+    float w2=vn(vec2(p.x*.02,p.y*.18-uTime*.6));
+    float rip=(w1*.6+w2-.5)*(1.+dd*9.);
+    vec2 q=vec2(p.x+rip*1.2,max(2.*uWater-p.y+rip*1.6,0.));
+    vec3 rc=mix(scene(q),scene(q-vec2(0.,2.+dd*10.)),.5);
+    vec3 deep=mix(vec3(.18,.26,.40),vec3(.12,.07,.16),uN);
+    rc=mix(rc*.82,deep,.18+.42*dd);
+    float gx=abs(p.x-uSun.x)/(26.+dd*uSize.x*.22);
+    float sp=step(.72,vn(vec2(p.x*.09,p.y*.55+uTime*1.3)))*vn(vec2(p.x*.3+uTime,p.y*.9));
+    rc+=mix(vec3(1.,.95,.85),vec3(1.,.6,.3),uN)*max(0.,1.-gx)*sp*(.5+.5*dd)*.8;
+    rc*=1.-.45*exp(-(p.y-uWater)/2.5);
+    c=rc;
+  }
+  vec2 uv=gl_FragCoord.xy/uRes;
+  c*=1.-.12*smoothstep(.35,1.,length(uv-.5)*1.4);
+  c+=(hs(gl_FragCoord.xy+fract(uTime)*91.)-.5)*.016;
+  o=vec4(c,1.);
+}
+</script>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const stage=$('stage'), glc=$('gl'), bc=$('boids'), bx=bc.getContext('2d');
+const flyBtn=$('fly'), autoBox=$('auto'), hint=$('hint'), note=$('note');
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const COARSE=matchMedia('(pointer: coarse)').matches;
+const DEFAULT={en:'Where mountains learn to fly',hi:'जहाँ पहाड़ उड़ना सीखते हैं'};
+let headline=DEFAULT.en, subline=DEFAULT.hi;
+let W=0,H=0,DPR=1,waterY=0,peakPt=[0,0];
+
+// ---------------- the page: mountains and the headline, painted once per resize ----------------
+const pc=document.createElement('canvas'), px=pc.getContext('2d');
+function rng(seed){return()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+const LAYERS=[
+  {top:'#dfe2f2',bot:'#c9cfe8',h:.47,f:2.1,snow:.52,mist:.30,rim:.55},
+  {top:'#bcc4e4',bot:'#a7b1d8',h:.41,f:2.9,snow:.47,mist:.28,rim:.50},
+  {top:'#919ecd',bot:'#7d8bbe',h:.33,f:3.7,snow:.62,mist:.26,rim:.40},
+  {top:'#6776aa',bot:'#57659c',h:.25,f:4.6,snow:0,mist:.24,rim:.30},
+  {top:'#404e82',bot:'#364370',h:.17,f:5.8,snow:0,mist:.18,rim:.22},
+  {top:'#25325c',bot:'#1c2748',h:.105,f:7.5,snow:0,mist:0,rim:.15,trees:true}
+];
+function profile(L,i,N){
+  const r=rng(9001+i*131), tab=new Float32Array(512); for(let k=0;k<512;k++)tab[k]=r();
+  const noise=x=>{const j=Math.floor(x),t=x-j,s=t*t*(3-2*t);return tab[j&511]*(1-s)+tab[(j+1)&511]*s;};
+  const off=r()*100, ys=new Float32Array(N+1); let lo=1e9,hi=-1e9;
+  for(let k=0;k<=N;k++){const x=k/N; let s=0,a=1,f=L.f,nrm=0;
+    for(let o=0;o<5;o++){const n=noise(x*f+off+o*13.7); s+=a*Math.pow(1-Math.abs(2*n-1),2); nrm+=a; a*=.5; f*=2.03;}
+    ys[k]=s/nrm; lo=Math.min(lo,ys[k]); hi=Math.max(hi,ys[k]);}
+  for(let k=0;k<=N;k++){const v=(ys[k]-lo)/(hi-lo||1); ys[k]=Math.pow(.18+.82*v,1.45);}
+  return ys;
+}
+function paintPage(){
+  const ps=Math.min(DPR,Math.sqrt(4.5e6/(W*H)));
+  pc.width=Math.round(W*ps); pc.height=Math.round(H*ps);
+  px.setTransform(ps,0,0,ps,0,0); px.clearRect(0,0,W,H);
+  const step=2, N=Math.ceil(W/step), scaleH=waterY*1.05*(W/H<0.8?0.78:1);
+  let best=1e9;
+  LAYERS.forEach((L,i)=>{
+    const ys=profile(L,i,N), Y=k=>waterY-L.h*scaleH*ys[k];
+    let minY=1e9; for(let k=0;k<=N;k++)minY=Math.min(minY,Y(k));
+    const path=new Path2D(); path.moveTo(0,waterY+2);
+    for(let k=0;k<=N;k++)path.lineTo(k*step,Y(k));
+    path.lineTo(W,waterY+2); path.closePath();
+    const g=px.createLinearGradient(0,minY,0,waterY); g.addColorStop(0,L.top); g.addColorStop(1,L.bot);
+    px.fillStyle=g; px.fill(path);
+    px.save(); px.clip(path);
+    if(L.snow>0){ // snow caps with a noisy snowline and blue shadow on slopes away from the sun
+      const r=rng(77+i), line=waterY-L.h*scaleH*L.snow, sp=new Path2D();
+      sp.moveTo(0,Y(0)); for(let k=0;k<=N;k++)sp.lineTo(k*step,Y(k));
+      for(let k=N;k>=0;k-=1){const jag=Math.sin(k*.9+i)*5+Math.sin(k*.23)*9+(r()-.5)*6, y=Y(k); sp.lineTo(k*step,y<line+jag?Math.max(y+4,line+jag):y);}
+      sp.closePath();
+      const sg=px.createLinearGradient(0,minY,0,line+20); sg.addColorStop(0,'#ffffff'); sg.addColorStop(1,'#e3e9f6');
+      px.fillStyle=sg; px.fill(sp);
+      px.save(); px.clip(sp);
+      for(let k=0;k<N;k++){const s=(Y(k+1)-Y(k))/step; if(s<-.05){px.fillStyle=`rgba(120,138,190,${Math.min(.42,(-s-.05)*.7)})`; px.fillRect(k*step,Y(k)-1,step+.5,line-Y(k)+30);}}
+      px.restore();
+    }
+    // rim light on slopes facing the morning sun (upper right)
+    px.lineWidth=1.6; px.lineCap='round';
+    for(let k=0;k<N;k++){const s=(Y(k+1)-Y(k))/step; if(s>.04){px.strokeStyle=`rgba(255,244,232,${Math.min(L.rim,(s-.04)*L.rim*1.6)})`;
+      px.beginPath(); px.moveTo(k*step,Y(k)+.8); px.lineTo((k+1)*step,Y(k+1)+.8); px.stroke();}}
+    if(L.trees){ // pine silhouettes along the nearest ridge
+      const r=rng(4242); px.fillStyle='#141d37';
+      for(let x=0;x<W;x+=3+r()*7){const k=Math.min(N,Math.round(x/step)), by=Y(k)+2+r()*10, th=8+r()*20, tw=th*.34;
+        px.beginPath(); for(let t=0;t<3;t++){const yy=by-th*t*.28; px.moveTo(x-tw*(1-t*.25),yy); px.lineTo(x,yy-th*.55); px.lineTo(x+tw*(1-t*.25),yy);} px.fill();}
+    }
+    px.restore();
+    if(L.mist>0){const mg=px.createLinearGradient(0,waterY-scaleH*L.h*.45,0,waterY);
+      mg.addColorStop(0,'rgba(240,236,246,0)'); mg.addColorStop(1,`rgba(240,236,246,${L.mist})`);
+      px.fillStyle=mg; px.fillRect(0,waterY-scaleH*L.h*.45,W,scaleH*L.h*.45+2);}
+    if(i===0){for(let k=0;k<=N;k++){const y=Y(k),x=k*step; if(y<best&&x>W*.2&&x<W*.8){best=y;peakPt=[x,y];}}}
+  });
+  // headline in the sky: it flies with the mountains
+  const fs=Math.max(30,Math.min(W*.058,78)), ty=Math.max(64,H*.135);
+  px.textAlign='center'; px.textBaseline='alphabetic'; px.fillStyle='#1f2a50';
+  px.font=`italic 600 ${fs}px "Cormorant Garamond", Georgia, serif`;
+  fitText(headline,fs,'italic 600 %spx "Cormorant Garamond", Georgia, serif');
+  px.fillText(headline,W/2,ty);
+  if(subline){px.font=`${Math.round(fs*.5)}px "Tiro Devanagari Hindi", "Noto Serif Devanagari", serif`; px.fillStyle='#2c3866'; px.fillText(subline,W/2,ty+fs*.85);}
+}
+function fitText(t,fs,fmt){let s=fs; px.font=fmt.replace('%s',s); while(px.measureText(t).width>W*.9&&s>16){s-=2; px.font=fmt.replace('%s',s);}}
+
+// ---------------- ambient birds (2D): a small flock that always flies ----------------
+const boids=[];
+function initBoids(){boids.length=0; const r=rng(31); const n=COARSE?22:38;
+  for(let i=0;i<n;i++)boids.push({x:W*(.15+.3*r()),y:H*(.12+.22*r()),vx:40+30*r(),vy:(r()-.5)*20,ph:r()*6.3,s:4+r()*4.5});}
+let wander=[0,0], ptr={x:-9e3,y:-9e3,t:-9e9,strike:0};
+function stepBoids(dt,t){
+  wander=[W*(.5+.38*Math.sin(t*.07)),H*(.2+.1*Math.sin(t*.11+1))];
+  const top=H*.06, bot=Math.max(top+40,waterY-H*.2);
+  for(const b of boids){let sx=0,sy=0,ax=0,ay=0,cx=0,cy=0,n=0;
+    for(const o of boids){if(o===b)continue; const dx=o.x-b.x,dy=o.y-b.y,d2=dx*dx+dy*dy;
+      if(d2<4900){n++;ax+=o.vx;ay+=o.vy;cx+=o.x;cy+=o.y; if(d2<500){sx-=dx/(d2+1)*30;sy-=dy/(d2+1)*30;}}}
+    let fx=sx*60,fy=sy*60;
+    if(n){fx+=(ax/n-b.vx)*.9+(cx/n-b.x)*.5; fy+=(ay/n-b.vy)*.9+(cy/n-b.y)*.5;}
+    fx+=(wander[0]-b.x)*.05; fy+=(wander[1]-b.y)*.05;
+    if(b.y<top)fy+=(top-b.y)*3; if(b.y>bot)fy-=(b.y-bot)*3; if(b.x<-30)fx+=60; if(b.x>W+30)fx-=60;
+    const dx=b.x-ptr.x,dy=b.y-ptr.y,d2=dx*dx+dy*dy; if(d2<16000){fx+=dx/Math.sqrt(d2+1)*900;fy+=dy/Math.sqrt(d2+1)*900;}
+    b.vx+=fx*dt; b.vy+=fy*dt; const sp=Math.hypot(b.vx,b.vy), lo=45, hi=COARSE?95:120;
+    if(sp>hi){b.vx*=hi/sp;b.vy*=hi/sp;} else if(sp<lo){b.vx*=lo/(sp||1);b.vy*=lo/(sp||1);}
+    b.x+=b.vx*dt; b.y+=b.vy*dt; b.ph+=dt*(7+sp*.03);}
+}
+function drawBoids(alpha){
+  bx.setTransform(bc.width/W,0,0,bc.height/H,0,0); bx.clearRect(0,0,W,H);
+  bx.strokeStyle=`rgba(20,25,48,${.82*alpha})`; bx.lineWidth=1.5; bx.lineCap='round'; bx.lineJoin='round';
+  bx.beginPath();
+  for(const b of boids){const w=Math.sin(b.ph), s=b.s, tilt=Math.max(-.4,Math.min(.4,b.vy/120));
+    const tip=-w*s*.7, mid=-s*.12-w*s*.25;
+    bx.moveTo(b.x-s,b.y+tip-tilt*s); bx.quadraticCurveTo(b.x-s*.45,b.y+mid-tilt*s*.4,b.x,b.y);
+    bx.quadraticCurveTo(b.x+s*.45,b.y+mid+tilt*s*.4,b.x+s,b.y+tip+tilt*s);}
+  bx.stroke();
+}
+
+// ---------------- WebGL2 grain engine ----------------
+let gl=null, P={}, vao, st=[], cur=0, pageTex=[], pageCur=0, sky={}, acc={};
+let cell=1,GW=0,GH=0,D=1,level=0,stride=1,accW=2,accH=2,skyW=2,skyH=2;
+const MAXG=(COARSE||innerWidth*innerHeight<6e5)?260000:750000, MAX_ACC=4.4e6;
+const SRC=id=>$(id).textContent.trim();
+function sh(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);
+  if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw new Error('shader: '+gl.getShaderInfoLog(s));return s;}
+function prog(vs,fs){const p=gl.createProgram();gl.attachShader(p,sh(gl.VERTEX_SHADER,vs));gl.attachShader(p,sh(gl.FRAGMENT_SHADER,fs));gl.linkProgram(p);
+  if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error('link: '+gl.getProgramInfoLog(p));
+  const u={},n=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);
+  for(let i=0;i<n;i++){const a=gl.getActiveUniform(p,i);u[a.name.replace(/\[0\]$/,'')]=gl.getUniformLocation(p,a.name);}
+  return{p,u};}
+const U={
+  f:(p,n,...v)=>{const l=p.u[n];if(l!=null)gl['uniform'+v.length+'f'](l,...v);},
+  i:(p,n,...v)=>{const l=p.u[n];if(l!=null)gl['uniform'+v.length+'i'](l,...v);},
+  t:(p,n,unit,tex)=>{gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,tex);const l=p.u[n];if(l!=null)gl.uniform1i(l,unit);}
+};
+function mkTex(w,h,f16,linear){const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);
+  if(f16)gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA16F,w,h,0,gl.RGBA,gl.HALF_FLOAT,null);
+  else gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+  const fl=linear?gl.LINEAR:gl.NEAREST;
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,fl);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,fl);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);return t;}
+function mkFb(texs){const fb=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,fb);
+  texs.forEach((t,i)=>gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0+i,gl.TEXTURE_2D,t,0));
+  if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw new Error('framebuffer incomplete');return fb;}
+const MRT=()=>gl.drawBuffers([gl.COLOR_ATTACHMENT0,gl.COLOR_ATTACHMENT1]);
+function initGL(){
+  gl=glc.getContext('webgl2',{alpha:false,antialias:false,depth:false,stencil:false,premultipliedAlpha:false,powerPreference:'high-performance'});
+  if(!gl)throw new Error('WebGL2 not available');
+  if(!gl.getExtension('EXT_color_buffer_float')&&!gl.getExtension('EXT_color_buffer_half_float'))throw new Error('no float render targets');
+  const C=SRC('s-common'), S=SRC('s-shapes'), Q=SRC('s-quad-vs');
+  P.sim=prog(Q,C+'\n'+S+'\n'+SRC('s-sim'));
+  P.diff=prog(Q,C+'\n'+SRC('s-diff'));
+  P.grain=prog(C+'\n'+S+'\n'+SRC('s-grain-vs'),SRC('s-grain-fs'));
+  P.sky=prog(Q,C+'\n'+SRC('s-sky'));
+  P.comp=prog(Q,C+'\n'+SRC('s-comp'));
+  vao=gl.createVertexArray(); gl.bindVertexArray(vao);
+  glc.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true;});
+  glc.addEventListener('webglcontextrestored',()=>location.reload());
+}
+let lost=false;
+function freeGL(){
+  st.forEach(s=>{gl.deleteTexture(s.pos);gl.deleteTexture(s.vel);gl.deleteFramebuffer(s.fb);}); st=[];
+  pageTex.forEach(t=>gl.deleteTexture(t)); pageTex=[];
+  if(sky.fb){gl.deleteTexture(sky.tex);gl.deleteFramebuffer(sky.fb);}
+  if(acc.fb){gl.deleteTexture(acc.tex);gl.deleteFramebuffer(acc.fb);}
+}
+function allocAcc(){
+  if(acc.fb){gl.deleteTexture(acc.tex);gl.deleteFramebuffer(acc.fb);}
+  const base=Math.min(1,Math.sqrt(MAX_ACC/(glc.width*glc.height)));
+  const rs=base*[1,.8,.64,.5][level]; stride=level>=3?2:1;
+  accW=Math.max(2,Math.round(glc.width*rs)); accH=Math.max(2,Math.round(glc.height*rs));
+  acc.tex=mkTex(accW,accH,true,true); acc.fb=mkFb([acc.tex]);
+}
+function uploadPage(t){gl.bindTexture(gl.TEXTURE_2D,t);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,pc);}
+function allocGL(){
+  freeGL();
+  cell=Math.max(1,Math.sqrt(W*H/MAXG)); GW=Math.ceil(W/cell); GH=Math.ceil(H/cell); D=H*1.35;
+  for(let i=0;i<2;i++){const pos=mkTex(GW,GH,true,false),vel=mkTex(GW,GH,true,false);st.push({pos,vel,fb:mkFb([pos,vel])});}
+  for(let i=0;i<2;i++){const t=mkTex(2,2,false,true);uploadPage(t);pageTex.push(t);}
+  skyW=Math.max(2,Math.round(glc.width/2)); skyH=Math.max(2,Math.round(glc.height/2));
+  sky.tex=mkTex(skyW,skyH,false,true); sky.fb=mkFb([sky.tex]);
+  allocAcc(); clearState();
+}
+function clearState(){gl.clearColor(0,0,0,0);
+  for(const s of st){gl.bindFramebuffer(gl.FRAMEBUFFER,s.fb);MRT();gl.clear(gl.COLOR_BUFFER_BIT);}
+  if(acc.fb){gl.bindFramebuffer(gl.FRAMEBUFFER,acc.fb);gl.drawBuffers([gl.COLOR_ATTACHMENT0]);gl.clear(gl.COLOR_BUFFER_BIT);}}
+const tri=()=>gl.drawArrays(gl.TRIANGLES,0,3);
+
+// ---------------- modes, clocks, the shape timeline ----------------
+let mode='rest', modeT=0, seqT=0, restT=0, simTime=8, wall=0, activeUntil=0, firstRest=true;
+let origin=[0,0], n=0, nGoal=0, kick=null, diffPending=false, seed=11;
+// [from shape, to shape, seconds]: 0 murmuration, 1 great bird, 2 floating mountain
+const SEGS=[[0,0,7],[0,1,3.5],[1,1,6.5],[1,0,3],[0,0,4],[0,2,3.5],[2,2,7],[2,0,3]];
+const CYCLE=SEGS.reduce((s,x)=>s+x[2],0);
+function shapeNow(t){t%=CYCLE;for(const s of SEGS){if(t<s[2])return[s[0],s[1],s[0]===s[1]?0:t/s[2]];t-=s[2];}return[0,0,0];}
+const LABEL={fly:'Fly the mountains (पहाड़ उड़ाएँ)',land:'Bring them home (घर लौटाएँ)'};
+function rectCenter(el){const r=el.getBoundingClientRect(),s=stage.getBoundingClientRect();return[r.left-s.left+r.width/2,r.top-s.top+r.height/2];}
+function fly(from){if(mode==='fly'||!gl)return; mode='fly'; modeT=0; seqT=0; nGoal=1;
+  origin=from||peakPt; flyBtn.textContent=LABEL.land; hint.style.opacity='0';}
+function land(){if(mode!=='fly')return; mode='land'; modeT=0; nGoal=0; flyBtn.textContent=LABEL.fly;}
+function timeline(dt,now){
+  if(mode==='fly'){modeT+=dt; seqT+=dt; if(autoBox.checked&&seqT>31.5)land();}
+  else if(mode==='land'){modeT+=dt; if(modeT>5.4){mode='rest'; restT=0; activeUntil=now+1800; hint.style.opacity='1';}}
+  else{restT+=dt; if(autoBox.checked&&!RM&&restT>(firstRest?2.6:9)){firstRest=false; fly(peakPt);}}
+}
+let frames=[];
+function adapt(ms){frames.push(ms); if(frames.length<45)return; const m=frames.slice().sort((a,b)=>a-b)[22]; frames=[];
+  if(m>21&&level<3){level++; allocAcc();}}
+
+function simStep(dt,now){
+  simTime+=dt;
+  const p=P.sim; gl.bindFramebuffer(gl.FRAMEBUFFER,st[1-cur].fb); MRT(); gl.viewport(0,0,GW,GH); gl.useProgram(p.p);
+  U.t(p,'uPos',0,st[cur].pos); U.t(p,'uVel',1,st[cur].vel);
+  const [a,b,mx]=shapeNow(seqT);
+  U.f(p,'uSize',W,H); U.f(p,'uD',D); U.f(p,'uTime',simTime); U.f(p,'uDt',dt); U.f(p,'uCell',cell);
+  U.i(p,'uShapeA',a); U.i(p,'uShapeB',b); U.f(p,'uMix',mx);
+  U.f(p,'uOrigin',origin[0],origin[1]);
+  U.f(p,'uFlyT',mode==='fly'?modeT:-1); U.f(p,'uLandT',mode==='land'?modeT:-1);
+  const decay=Math.max(0,1-(now-ptr.t)/1600); ptr.strike*=Math.exp(-dt*6);
+  U.f(p,'uPtr',ptr.x,ptr.y,decay*9000+ptr.strike*60000,120+160*Math.min(1,ptr.strike*3+.25));
+  if(kick){U.f(p,'uKick',kick[0],kick[1],kick[2],1);kick=null;} else U.f(p,'uKick',0,0,0,0);
+  tri(); cur=1-cur;
+}
+function diffStep(){
+  const p=P.diff; gl.bindFramebuffer(gl.FRAMEBUFFER,st[1-cur].fb); MRT(); gl.viewport(0,0,GW,GH); gl.useProgram(p.p);
+  U.t(p,'uPos',0,st[cur].pos); U.t(p,'uVel',1,st[cur].vel); U.t(p,'uPage',2,pageTex[pageCur]); U.t(p,'uPrev',3,pageTex[1-pageCur]);
+  U.f(p,'uSize',W,H); U.f(p,'uCell',cell); U.i(p,'uSeed',++seed); tri(); cur=1-cur;
+}
+const mixv=(a,b,t)=>a.map((x,i)=>x+(b[i]-x)*t);
+function grainPass(){
+  const p=P.grain; gl.bindFramebuffer(gl.FRAMEBUFFER,acc.fb); gl.drawBuffers([gl.COLOR_ATTACHMENT0]); gl.viewport(0,0,accW,accH);
+  gl.clearColor(0,0,0,0); gl.clear(gl.COLOR_BUFFER_BIT); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE,gl.ONE); gl.useProgram(p.p);
+  U.t(p,'uPos',0,st[cur].pos); U.t(p,'uVel',1,st[cur].vel); U.t(p,'uPage',2,pageTex[pageCur]);
+  const [a,b,mx]=shapeNow(seqT);
+  U.f(p,'uSize',W,H); U.f(p,'uD',D); U.f(p,'uTime',simTime); U.i(p,'uShapeA',a); U.i(p,'uShapeB',b); U.f(p,'uMix',mx);
+  U.i(p,'uGrid',GW,GH); U.f(p,'uCell',cell); U.f(p,'uPx',accW/W); U.f(p,'uStride',stride);
+  U.f(p,'uInk',...mixv([.10,.12,.22],[.13,.05,.13],n)); U.f(p,'uGlow',...mixv([1,.95,.86],[1,.62,.36],n)); U.f(p,'uHaze',...mixv([.85,.88,.95],[.95,.55,.47],n));
+  gl.drawArrays(gl.POINTS,0,Math.floor(GW*GH/stride)); gl.disable(gl.BLEND);
+}
+function sunPos(){const e=n*n*(3-2*n);return mixv([W*.74,H*.25],[W*.27,waterY-H*.075],e);}
+function skyPass(){const p=P.sky; gl.bindFramebuffer(gl.FRAMEBUFFER,sky.fb); gl.drawBuffers([gl.COLOR_ATTACHMENT0]); gl.viewport(0,0,skyW,skyH); gl.useProgram(p.p);
+  U.f(p,'uRes',skyW,skyH); U.f(p,'uSize',W,H); U.f(p,'uSun',...sunPos()); U.f(p,'uTime',wall); U.f(p,'uN',n); U.f(p,'uWater',waterY); tri();}
+function compPass(active){const p=P.comp; gl.bindFramebuffer(gl.FRAMEBUFFER,null); gl.viewport(0,0,glc.width,glc.height); gl.useProgram(p.p);
+  U.t(p,'uSky',0,sky.tex); U.t(p,'uPage',1,pageTex[pageCur]); U.t(p,'uPos',2,st[cur].pos); U.t(p,'uAcc',3,acc.tex);
+  U.f(p,'uRes',glc.width,glc.height); U.f(p,'uSize',W,H); U.f(p,'uSun',...sunPos()); U.f(p,'uTime',wall); U.f(p,'uN',n);
+  U.f(p,'uWater',waterY); U.f(p,'uCell',cell); U.f(p,'uActive',active?1:0); U.i(p,'uGrid',GW,GH); tri();}
+
+// ---------------- frame loop ----------------
+let last=performance.now(), wasActive=false, fpsEl=$('fps'), fpsAcc=[0,0];
+const showFps=location.hash==='#fps'; if(showFps)fpsEl.hidden=false;
+function frame(now){
+  requestAnimationFrame(frame);
+  const raw=now-last, dt=Math.min(1/30,Math.max(1/240,raw/1000)); last=now; wall+=dt;
+  if(gl&&!lost){
+    timeline(dt,now);
+    n+=(nGoal-n)*(1-Math.exp(-dt*.7)); if(Math.abs(n-nGoal)<1e-3)n=nGoal;
+    const active=mode!=='rest'||now<activeUntil||diffPending||kick!==null;
+    if(active){
+      if(diffPending){diffStep();diffPending=false;}
+      if(mode==='fly'&&raw<250)adapt(raw);
+      simStep(dt,now); grainPass();
+    } else if(wasActive) clearState();
+    wasActive=active;
+    skyPass(); compPass(active);
+  }
+  stepBoids(dt,wall); drawBoids(mode==='fly'?.45:1);
+  if(showFps){fpsAcc[0]+=raw;fpsAcc[1]++; if(fpsAcc[1]>=30){fpsEl.textContent=`${Math.round(1000*fpsAcc[1]/fpsAcc[0])} fps · ${(GW*GH/1000|0)}k grains · level ${level}`;fpsAcc=[0,0];}}
+}
+
+// ---------------- sizing ----------------
+function measure(){
+  const r=stage.getBoundingClientRect(); W=Math.max(300,Math.round(r.width)); H=Math.max(300,Math.round(r.height));
+  DPR=Math.min(devicePixelRatio||1,2); let cw=Math.round(W*DPR),ch=Math.round(H*DPR); const cap=4.2e6;
+  if(cw*ch>cap){const k=Math.sqrt(cap/(cw*ch));cw=Math.round(cw*k);ch=Math.round(ch*k);}
+  glc.width=cw; glc.height=ch; bc.width=cw; bc.height=ch;
+  waterY=Math.round(H*(W/H<0.8?0.74:0.79));
+}
+function rebuild(){
+  measure(); paintPage(); initBoids();
+  if(gl){mode='rest'; modeT=0; nGoal=0; flyBtn.textContent=LABEL.fly; level=0; allocGL();
+    for(const t of pageTex)uploadPage(t);}
+  else if(stillMode) paintStill();
+}
+
+// ---------------- fallback: the still scene ----------------
+let stillMode=false, mirror=null;
+function fallback(err){
+  stillMode=true; gl=null; glc.remove(); console.warn(err);
+  pc.className='still-page'; stage.insertBefore(pc,bc);
+  mirror=document.createElement('canvas'); mirror.className='still-mirror'; stage.insertBefore(mirror,pc);
+  flyBtn.hidden=true; autoBox.closest('label').hidden=true;
+  hint.textContent='This browser can\'t run the flying effect, so here is the still scene (स्थिर दृश्य).';
+  paintStill();
+}
+function paintStill(){
+  if(!mirror)return; mirror.width=pc.width; mirror.height=pc.height; const m=mirror.getContext('2d'), k=pc.width/W;
+  m.save(); m.beginPath(); m.rect(0,waterY*k,mirror.width,mirror.height); m.clip();
+  m.globalAlpha=.5; m.setTransform(1,0,0,-1,0,2*waterY*k); m.drawImage(pc,0,0); m.restore();
+}
+
+// ---------------- input ----------------
+function local(e){const s=stage.getBoundingClientRect();return[e.clientX-s.left,e.clientY-s.top];}
+addEventListener('pointermove',e=>{const [x,y]=local(e);ptr.x=x;ptr.y=y;ptr.t=performance.now();},{passive:true});
+stage.addEventListener('pointerdown',e=>{const [x,y]=local(e); ptr.x=x;ptr.y=y;ptr.t=performance.now();
+  for(const b of boids){const dx=b.x-x,dy=b.y-y,d=Math.hypot(dx,dy); if(d<220){b.vx+=dx/(d+1)*160;b.vy+=dy/(d+1)*160;}}
+  if(!gl)return;
+  if(mode==='fly'){ptr.strike=1;}
+  else if(mode==='rest'){kick=[x,y,Math.min(W,H)*.16]; activeUntil=Math.max(activeUntil,performance.now()+3800); hint.style.opacity='0';}
+});
+flyBtn.addEventListener('click',()=>{autoBox.checked=false; if(mode==='fly')land(); else if(mode==='rest')fly(rectCenter(flyBtn));});
+addEventListener('keydown',e=>{if(e.key==='Escape'){autoBox.checked=false;land();}});
+autoBox.addEventListener('change',()=>{restT=0;});
+$('write').addEventListener('submit',e=>{e.preventDefault();
+  const v=$('sky').value.trim().slice(0,42);
+  headline=v||DEFAULT.en; subline=v?'':DEFAULT.hi;
+  paintPage();
+  if(gl){pageCur=1-pageCur; uploadPage(pageTex[pageCur]); if(mode!=='fly'){diffPending=true; activeUntil=Math.max(activeUntil,performance.now()+2600);}}
+  else paintStill();
+});
+let rt=0; new ResizeObserver(()=>{clearTimeout(rt);rt=setTimeout(rebuild,160);}).observe(stage);
+
+// test hooks
+window.__flock={fly:()=>fly(peakPt),land,info:()=>({W,H,GW,GH,cell,level,stride,mode,seqT,n,still:stillMode})};
+
+// ---------------- start, once fonts are in (or after a short wait) ----------------
+const fontsReady=Promise.race([
+  Promise.all([document.fonts.load('italic 600 40px "Cormorant Garamond"'),document.fonts.load('30px "Tiro Devanagari Hindi"',DEFAULT.hi)]).catch(()=>{}),
+  new Promise(r=>setTimeout(r,2500))]);
+fontsReady.then(()=>{
+  measure(); paintPage(); initBoids();
+  try{initGL(); allocGL(); for(const t of pageTex)uploadPage(t);}catch(err){fallback(err);}
+  if(RM&&gl){hint.textContent='Tap a mountain, or press Fly (पहाड़ उड़ाएँ). Auto flight is off for reduced motion.'; autoBox.checked=false;}
+  requestAnimationFrame(t=>{last=t;frame(t);});
+});
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+<script src="../../assets/pwa.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,1039 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Edu-XR Commerce Lab</title>
+<link rel="stylesheet" href="../../fonts/fonts.css">
+<link rel="icon" href="../../icons/icon-192.png">
+<style>
+/* Layout idea: full-bleed 3D stage; glass header on top, glass console (lesson text + controls) at bottom; camera is offset so the model sits in the free area between them. */
+:root{
+  color-scheme:dark;
+  --ink:#0d1b21;        /* scene + page background */
+  --glass:rgba(18,38,46,.62);
+  --line:rgba(190,225,230,.16);
+  --text:#eaf3f4;
+  --muted:#9db4b9;
+  --gold:#f0b23e;       /* accent: ledger gold */
+  --teal:#4cc2ad;       /* secondary */
+  --bad:#e8705c; --good:#5fcf8e;
+  --f-display:"Sora","Noto Sans Devanagari",system-ui,sans-serif;
+  --f-body:"Noto Sans","Noto Sans Devanagari",system-ui,sans-serif;
+  --r:16px;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--ink);color:var(--text);font-family:var(--f-body);font-size:15px;line-height:1.5;overflow:hidden;-webkit-tap-highlight-color:transparent}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#labels{position:fixed;inset:0;overflow:hidden;pointer-events:none}
+.lbl{position:absolute;left:0;top:0;transform:translate(-50%,-50%);padding:2px 9px;border-radius:99px;background:rgba(9,22,27,.72);border:1px solid var(--line);font-size:12px;font-weight:500;white-space:nowrap;will-change:transform;transition:opacity .25s}
+.glass{background:var(--glass);border:1px solid var(--line);-webkit-backdrop-filter:blur(16px) saturate(1.3);backdrop-filter:blur(16px) saturate(1.3);box-shadow:0 10px 34px rgba(0,0,0,.35)}
+#ui{position:fixed;inset:0;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;pointer-events:none;gap:8px;padding:8px}
+#ui>*{pointer-events:auto;min-width:0}
+/* header */
+header{position:sticky;top:0;border-radius:var(--r);padding:8px 10px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}
+.hgroup{flex:1 1 180px;min-width:0}
+h1{font-family:var(--f-display);font-size:clamp(15px,2.4vw,20px);line-height:1.25;margin:0;text-wrap:balance}
+.crumb{font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+.brand{flex:1 1 100%;font-size:12px;color:var(--muted);border-top:1px solid var(--line);padding-top:6px}
+.brand b{color:var(--gold);font-weight:600}
+.btn{border:1px solid var(--line);background:rgba(255,255,255,.06);border-radius:11px;padding:8px 13px;min-height:40px;font-weight:500;transition:background .15s,transform .1s}
+.btn:hover{background:rgba(255,255,255,.13)} .btn:active{transform:scale(.97)}
+.btn.pri{background:var(--gold);border-color:var(--gold);color:#221803;font-weight:600}
+.btn.pri:hover{background:#f6c260}
+.btn:disabled{opacity:.4;cursor:default}
+.seg{display:flex;border:1px solid var(--line);border-radius:11px;overflow:hidden}
+.seg button{border:0;background:transparent;padding:8px 11px;min-height:40px;font-weight:600;font-size:13px}
+.seg button[aria-pressed="true"]{background:var(--teal);color:#06231e}
+/* stage overlays */
+#stage{position:relative;min-height:0;pointer-events:none!important}
+#tip{position:absolute;top:0;left:0;right:0;margin:auto;max-width:440px;border-radius:var(--r);padding:12px 14px;pointer-events:auto;display:none}
+#tip.on{display:block;animation:pop .2s ease-out}
+#tip h3{margin:0 30px 4px 0;font-family:var(--f-display);font-size:15px;color:var(--gold)}
+#tip p{margin:0;font-size:14px;white-space:pre-line}
+.x{position:absolute;top:6px;right:6px;width:34px;height:34px;border-radius:9px;border:0;background:transparent;font-size:18px;line-height:1}
+.x:hover{background:rgba(255,255,255,.12)}
+#toast{position:absolute;bottom:4px;left:50%;transform:translateX(-50%);padding:7px 14px;border-radius:99px;font-size:13px;opacity:0;transition:opacity .3s;max-width:92%;text-align:center}
+#toast.on{opacity:1}
+@keyframes pop{from{opacity:.4;transform:translateY(-6px)}to{opacity:1;transform:none}}
+/* console */
+#console{border-radius:var(--r);padding:12px;display:grid;gap:10px;grid-template-columns:1fr;max-width:1180px;width:100%;margin:0 auto}
+.steptag{font-size:12px;font-weight:600;letter-spacing:.04em;color:var(--teal);text-transform:uppercase}
+#sH{font-family:var(--f-display);font-size:16px;margin:2px 0 4px;text-wrap:balance}
+#sP{margin:0;font-size:14px;max-width:65ch;white-space:pre-line;max-height:5.9em;overflow:auto}
+#readout{margin-top:8px;padding:7px 10px;border-radius:10px;background:rgba(240,178,62,.12);border:1px solid rgba(240,178,62,.35);font-weight:600;font-size:14px;font-variant-numeric:tabular-nums;white-space:pre-line}
+#readout:empty{display:none}
+.ctrl{display:grid;gap:8px;align-content:end}
+#acts{display:flex;gap:8px;flex-wrap:wrap}
+#acts .btn{border-color:rgba(76,194,173,.5);background:rgba(76,194,173,.14)}
+.nav{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.dots{display:flex;gap:6px;margin:0 2px}
+.dots button{width:30px;height:30px;border-radius:50%;border:1px solid var(--line);background:transparent;font-size:12px;font-weight:600;padding:0}
+.dots button[aria-current="step"]{background:var(--gold);color:#221803;border-color:var(--gold)}
+.sp{flex:1}
+@media (min-width:900px){
+  #console{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);padding:14px 18px;gap:18px}
+  #sP{max-height:none}
+}
+@media (max-width:560px){
+  #bMenu span[data-k],#bPrev span,#bNext span{display:none}
+  header{padding:6px 8px;gap:6px 8px}
+  .hgroup{flex-basis:90px}
+  .crumb{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .brand{padding-top:4px}
+  .seg button{padding:8px 9px}
+  #console{padding:10px;gap:8px}
+  #sP{max-height:4.6em}
+  #acts{flex-wrap:nowrap;overflow-x:auto;padding-bottom:2px}
+  #acts .btn{white-space:nowrap;flex:none}
+  .nav{flex-wrap:nowrap;gap:6px}
+  .nav .btn{padding:8px 11px}
+  .dots{gap:4px}
+}
+/* drawer + modal */
+.scrim{position:fixed;inset:0;background:rgba(4,12,15,.6);display:none;z-index:5}
+.scrim.on{display:block}
+#drawer{position:fixed;z-index:6;top:0;bottom:0;left:0;width:min(430px,100%);padding:16px;overflow:auto;transform:translateX(-102%);transition:transform .25s;border-radius:0 var(--r) var(--r) 0}
+#drawer.on{transform:none}
+#drawer h2,#quiz h2{font-family:var(--f-display);font-size:17px;margin:0 36px 10px 0}
+.cards{display:grid;gap:8px;margin-bottom:18px}
+.card{text-align:left;border:1px solid var(--line);background:rgba(255,255,255,.05);border-radius:12px;padding:10px 12px;display:grid;gap:2px}
+.card:hover{background:rgba(255,255,255,.11)}
+.card[aria-current="true"]{border-color:var(--gold)}
+.card strong{font-weight:600}
+.chip{font-size:11px;font-weight:600;color:var(--teal);letter-spacing:.03em}
+form{display:grid;gap:10px}
+label{display:grid;gap:4px;font-size:13px;color:var(--muted)}
+input,select,textarea{background:rgba(0,0,0,.28);border:1px solid var(--line);border-radius:10px;padding:9px 10px;color:var(--text);width:100%}
+textarea{min-height:56px;resize:vertical}
+select option{background:#12262e}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.note{font-size:12px;color:var(--muted);margin:0}
+details summary{cursor:pointer;font-size:13px;color:var(--teal);padding:4px 0}
+details>div{display:grid;gap:10px;margin-top:8px}
+.credit{margin-top:18px;font-size:12px;color:var(--muted);border-top:1px solid var(--line);padding-top:10px}
+#quiz{position:fixed;z-index:6;left:50%;top:50%;transform:translate(-50%,-50%);width:min(480px,calc(100% - 32px));max-height:calc(100% - 32px);overflow:auto;border-radius:var(--r);padding:16px;display:none}
+#quiz.on{display:block}
+#qQ{margin:0 0 10px;font-weight:500;white-space:pre-line}
+#qO{display:grid;gap:8px}
+#qO .btn{text-align:left;white-space:pre-line}
+#qO .ok{border-color:var(--good);background:rgba(95,207,142,.2)}
+#qO .no{border-color:var(--bad);background:rgba(232,112,92,.2)}
+#qF{margin:10px 0 0;font-weight:600;min-height:1.5em}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.tabs button{border:1px solid var(--line);background:rgba(255,255,255,.06);border-radius:99px;padding:7px 12px;font-size:13px;font-weight:600;min-height:36px}
+.tabs button[aria-pressed="true"]{background:var(--gold);border-color:var(--gold);color:#221803}
+#fFind{margin-bottom:8px}
+#coMeta{margin:0 0 8px}
+.part{font-size:11.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--teal);margin:10px 0 2px}
+details.chp{border:1px solid var(--line);border-radius:12px;padding:4px 10px;background:rgba(255,255,255,.03)}
+details.chp summary{color:var(--text);font-size:14px;font-weight:600;padding:6px 0}
+details.chp>div{margin:2px 0 8px;gap:6px}
+.card.sm{padding:8px 10px;font-size:14px;grid-template-columns:1fr auto;align-items:center}
+.card .tick{color:var(--good);font-weight:700}
+#mk{margin-top:6px;border-top:1px solid var(--line);padding-top:8px}
+#mk summary{font-family:var(--f-display);font-size:16px;color:var(--text)}
+#fail{position:fixed;inset:0;display:none;place-items:center;padding:24px;text-align:center;z-index:9;background:var(--ink)}
+#fail.on{display:grid}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+html.solo #bMenu{display:none}html.embed #bFull{display:none}
+[hidden]{display:none!important}
+.skip{position:fixed;left:8px;top:-60px;z-index:20;background:var(--gold);color:#221803;padding:8px 12px;border-radius:8px;font-weight:600}.skip:focus{top:8px}
+html{--fs:1}
+body{font-size:calc(15px*var(--fs))}
+#sP,#tip p,#drawer,#quiz,#casep,#set,#aud,.crumb{font-size:calc(14px*var(--fs))}
+#sH,#tip h3{font-size:calc(17px*var(--fs))}
+.btn{font-size:calc(14px*var(--fs))}.lbl{font-size:calc(12px*var(--fs))}
+html.ls body{letter-spacing:.03em;word-spacing:.1em;line-height:1.75}
+/* themes */
+html[data-theme=light]{color-scheme:light;--ink:#eaf1f3;--glass:rgba(255,255,255,.93);--line:rgba(8,40,50,.38);--text:#08181e;--muted:#2e4a54;--gold:#8a5300;--teal:#00695c;--bad:#b3261e;--good:#17663a}
+html[data-theme=light] .glass{box-shadow:0 8px 26px rgba(8,40,50,.18)}
+html[data-theme=light] .btn{background:rgba(8,40,50,.06)}html[data-theme=light] .btn:hover{background:rgba(8,40,50,.14)}
+html[data-theme=light] .btn.pri{background:#8a5300;border-color:#8a5300;color:#fff}
+html[data-theme=light] .seg button[aria-pressed=true]{background:#00695c;color:#fff}
+html[data-theme=light] .dots button[aria-current=step]{background:#8a5300;color:#fff;border-color:#8a5300}
+html[data-theme=light] .lbl{background:rgba(255,255,255,.94);color:#08181e;border-color:rgba(8,40,50,.4)}
+html[data-theme=light] #readout{background:rgba(138,83,0,.12);border-color:rgba(138,83,0,.5);color:#08181e}
+html[data-theme=light] #acts .btn{background:rgba(0,105,92,.12);border-color:rgba(0,105,92,.55)}
+html[data-contrast=hc]{--line:rgba(255,255,255,.7);--muted:#e3eef0;--text:#fff;--gold:#ffc94d;--teal:#6fe3cd}
+html[data-theme=light][data-contrast=hc]{--line:#08181e;--muted:#12272e;--text:#000;--gold:#6a3f00;--teal:#004d43}
+html[data-contrast=hc] .btn,html[data-contrast=hc] .glass{border-width:2px}
+@media(prefers-contrast:more){html:not([data-contrast=hc]){--line:rgba(255,255,255,.55)}}
+/* audit badge */
+.badge{display:inline-flex;align-items:center;gap:6px;margin-top:3px;border-radius:99px;padding:2px 10px;font-size:calc(12px*var(--fs));font-weight:600;border:1px solid var(--line);background:rgba(255,255,255,.06)}
+.badge::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--muted)}
+.badge.aligned{border-color:var(--good);color:var(--good)}.badge.aligned::before{background:var(--good)}
+.badge.gap{border-color:var(--gold);color:var(--gold)}.badge.gap::before{background:var(--gold)}
+.badge.verified{background:var(--gold);color:#221803;border-color:var(--gold)}.badge.verified::before{background:#221803}
+html[data-theme=light] .badge.verified{color:#fff}html[data-theme=light] .badge.verified::before{background:#fff}
+.badge.hots{border-color:var(--teal);color:var(--teal)}.badge.hots::before{background:var(--teal)}
+/* dialogs */
+.dlg{position:fixed;z-index:9;left:50%;top:50%;transform:translate(-50%,-50%);width:min(560px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:auto;border-radius:var(--r);padding:16px}
+.dlg h2{font-family:var(--f-display);margin:0 36px 10px 0;font-size:calc(18px*var(--fs))}.dlg h3{font-size:calc(14px*var(--fs));margin:14px 0 6px;color:var(--gold)}
+.dlg label{display:block;font-size:calc(12px*var(--fs));color:var(--muted);margin:0 0 8px}.dlg input[type=text],.dlg input[type=password]{width:100%;background:rgba(0,0,0,.25);border:1px solid var(--line);border-radius:10px;padding:8px 10px;color:var(--text)}
+html[data-theme=light] .dlg input[type=text],html[data-theme=light] .dlg input[type=password]{background:#fff}
+#dscrim{position:fixed;inset:0;z-index:8;background:rgba(3,10,13,.55);display:none}#dscrim.on{display:block}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chip{border-radius:99px;padding:2px 9px;font-size:calc(12px*var(--fs));border:1px solid var(--line)}
+.chip.ok{border-color:var(--good);color:var(--good)}.chip.no{border-color:var(--gold);color:var(--gold)}
+.dlg table{width:100%;border-collapse:collapse;font-size:calc(12px*var(--fs))}.dlg th,.dlg td{border-bottom:1px solid var(--line);padding:4px 6px;text-align:left}.tbl{overflow:auto;max-height:36vh}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+/* case simulator */
+#ui>#console,#ui>#casep{grid-row:3}
+#casep{border-radius:var(--r);padding:12px 14px;max-width:1180px;width:100%;margin:0 auto;max-height:50vh;overflow:auto;display:grid;gap:8px}
+#casep .ct{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+#casep h2{font-family:var(--f-display);font-size:calc(16px*var(--fs));margin:0;flex:1 1 220px}
+#casep p{margin:0;white-space:pre-line;max-width:75ch}
+.meter{flex:0 0 190px}.meter small{display:block;font-size:calc(11px*var(--fs));color:var(--muted)}
+.meter div{height:10px;border-radius:99px;background:rgba(255,255,255,.14);overflow:hidden}.meter i{display:block;height:100%;width:50%;background:var(--teal);transition:width .5s,background .4s}
+html[data-theme=light] .meter div{background:rgba(8,40,50,.16)}
+.opts{display:grid;gap:8px}
+.opt{display:flex;gap:10px;text-align:left;align-items:flex-start;width:100%}
+.opt b{flex:none;width:24px;height:24px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;font-size:calc(12px*var(--fs))}
+.opt.good{border-color:var(--good);background:rgba(95,207,142,.14)}.opt.warn{border-color:var(--gold);background:rgba(240,178,62,.14)}.opt.bad{border-color:var(--bad);background:rgba(232,112,92,.14)}
+.opt:disabled{opacity:1;cursor:default}.opt:disabled:not(.good):not(.warn):not(.bad):not(.best){opacity:.5}.opt.best{box-shadow:0 0 0 2px var(--good) inset}
+.fb{padding:8px 10px;border-radius:10px;border:1px solid var(--line);font-size:calc(13px*var(--fs))}
+.fb.good{border-color:var(--good)}.fb.warn{border-color:var(--gold)}.fb.bad{border-color:var(--bad)}
+@media(max-width:560px){.meter{flex:1 1 100%}#casep{max-height:56vh}}
+</style>
+<style id="hub-touch">/* Bigger tap targets for phones (PP Learning Hub) */.seg button{min-width:32px}#hBadge{min-height:30px}</style>
+</head>
+<body>
+<a class="skip" href="#console" data-k="skip"></a>
+<canvas id="gl" aria-label="Interactive 3D model"></canvas>
+<div id="labels" aria-hidden="true"></div>
+
+<div id="ui">
+  <header class="glass">
+    <button class="btn" id="bMenu" type="button" aria-haspopup="dialog" aria-label="Library"><span aria-hidden="true">☰</span> <span data-k="library"></span></button>
+    <div class="hgroup">
+      <h1 id="hTitle"></h1>
+      <div class="crumb" id="hCrumb"></div>
+      <button class="badge" id="hBadge" type="button"></button>
+    </div>
+    <div class="seg" role="group" aria-label="Language">
+      <button type="button" data-lang="en" aria-pressed="true">EN</button>
+      <button type="button" data-lang="hi" aria-pressed="false">हिं</button>
+      <button type="button" data-lang="bi" aria-pressed="false" title="English (हिंदी)">A+अ</button>
+    </div>
+    <a class="btn" href="../../" title="All apps (सभी ऐप)" aria-label="All apps (सभी ऐप)" style="text-decoration:none;display:inline-flex;align-items:center">🏠</a>
+    <a class="btn" id="bLab" href="lab.html" title="Problem Lab: solve real market shortages" style="text-decoration:none;display:inline-flex;align-items:center">🧭 Problem Lab</a>
+    <button class="btn" id="bSet" type="button" aria-haspopup="dialog" aria-label="Classroom settings" title="Settings">⚙</button>
+    <button class="btn" id="bFull" type="button" aria-label="Full screen" title="Full screen">⛶</button>
+    <div class="brand" id="hBrand"></div>
+  </header>
+
+  <div id="stage">
+    <div id="tip" class="glass" role="status" aria-live="polite">
+      <button class="x" id="tipX" type="button" aria-label="Close">×</button>
+      <h3 id="tipT"></h3><p id="tipD"></p>
+    </div>
+    <div id="toast" class="glass"></div>
+  </div>
+
+  <section id="console" class="glass" aria-label="Lesson console">
+    <div>
+      <div class="steptag" id="sTag"></div>
+      <h2 id="sH"></h2>
+      <p id="sP"></p>
+      <div id="readout" aria-live="polite"></div>
+    </div>
+    <div class="ctrl">
+      <div id="acts"></div>
+      <div class="nav">
+        <button class="btn" id="bPrev" type="button" aria-label="Previous step">← <span data-k="prev"></span></button>
+        <div class="dots" id="dots"></div>
+        <button class="btn pri" id="bNext" type="button" aria-label="Next step"><span data-k="next"></span> →</button>
+        <span class="sp"></span>
+        <button class="btn pri" id="bCase" type="button" data-k="caseBtn" hidden></button>
+        <button class="btn" id="bQuiz" type="button" data-k="quiz"></button>
+        <button class="btn" id="bReset" type="button" data-k="reset"></button>
+      </div>
+    </div>
+  </section>
+  <section id="casep" class="glass" aria-label="HOTS case study" hidden></section>
+</div>
+
+<div id="dscrim"></div>
+<div id="set" class="glass dlg" role="dialog" aria-modal="true" aria-labelledby="setH" hidden>
+ <button class="x" id="setX" type="button" aria-label="Close">×</button>
+ <h2 id="setH">Classroom settings (कक्षा सेटिंग)</h2>
+ <h3>Display (प्रदर्शन)</h3>
+ <div class="row"><div class="seg" role="group" aria-label="Theme"><button type="button" data-th="dark" aria-pressed="false">Dark (गहरा)</button><button type="button" data-th="light" aria-pressed="false">Light (हल्का)</button><button type="button" data-th="auto" aria-pressed="false">Auto</button></div>
+  <button class="btn" id="sHc" type="button" aria-pressed="false">High contrast (उच्च कंट्रास्ट)</button></div>
+ <div class="row" style="margin-top:8px"><button class="btn" id="sFm" type="button" aria-label="Smaller text">A−</button><span id="sFv" aria-live="polite">100%</span><button class="btn" id="sFp" type="button" aria-label="Larger text">A+</button><button class="btn" id="sLs" type="button" aria-pressed="false">Easy-read spacing (आसान पठन)</button></div>
+ <h3>Student (विद्यार्थी)</h3>
+ <label><span>Name or roll number (नाम या रोल नंबर) - stays on this device</span><input type="text" id="sWho" maxlength="40" autocomplete="off"></label>
+ <button class="btn" id="sWhoGo" type="button">Save (सहेजें)</button>
+ <h3>Teacher report (शिक्षक रिपोर्ट)</h3>
+ <div id="sLock" class="row"><label style="flex:1"><span>PIN</span><input type="password" id="sPin" inputmode="numeric" maxlength="8" autocomplete="off"></label><button class="btn" id="sPinGo" type="button">Open (खोलें)</button></div>
+ <div id="sRep" hidden><div class="tbl"><table id="sTbl"></table></div>
+  <div class="row" style="margin-top:8px"><button class="btn pri" id="sCsv" type="button">Download CSV</button><button class="btn" id="sJson" type="button">Download JSON</button><button class="btn" id="sClr" type="button">Clear data (मिटाएँ)</button></div>
+  <p class="note" style="font-size:12px;color:var(--muted)">Scores are stored offline in this browser only. Collect each device's CSV to build a class sheet. The PIN is a classroom deterrent, not security. (डेटा केवल इसी ब्राउज़र में रहता है।)</p></div>
+</div>
+<div id="aud" class="glass dlg" role="dialog" aria-modal="true" aria-labelledby="audH" hidden>
+ <button class="x" id="audX" type="button" aria-label="Close">×</button>
+ <h2 id="audH">NCERT Audit (NCERT ऑडिट)</h2><div id="audB"></div>
+</div>
+
+<div class="scrim" id="scrim"></div>
+
+<aside id="drawer" class="glass" role="dialog" aria-modal="true" aria-labelledby="dH">
+  <button class="x" id="dX" type="button" aria-label="Close">×</button>
+  <h2 id="dH" data-k="libTitle"></h2>
+  <a class="btn" href="studio.html" style="display:block;text-align:center;text-decoration:none;margin:0 0 10px">✦ Studio: build your own lesson (अपना पाठ बनाएँ)</a><div class="tabs" id="tabs"></div>
+  <input id="fFind" type="search" autocomplete="off">
+  <p class="note" id="coMeta"></p>
+  <div class="cards" id="cards"></div>
+  <details id="mk"><summary data-k="makeTitle"></summary><div>
+  <form id="fGen">
+    <div class="two">
+      <label><span data-k="fTeacher"></span><input id="fTeacher" autocomplete="off" maxlength="60"></label>
+      <label><span data-k="fSchool"></span><input id="fSchool" autocomplete="off" maxlength="80"></label>
+    </div>
+    <p class="note" data-k="fPrivacy"></p>
+    <div class="two">
+      <label><span data-k="fSubject"></span>
+        <select id="fSubject">
+          <option>Accountancy</option><option>Business Studies</option><option>Entrepreneurship</option><option>Other</option>
+        </select></label>
+      <label><span data-k="fChapter"></span><input id="fChapter" maxlength="80"></label>
+    </div>
+    <label><span data-k="fTopic"></span><input id="fTopic" maxlength="80"></label>
+    <label><span data-k="fSub"></span><input id="fSub" maxlength="80" required></label>
+    <details>
+      <summary data-k="fNotes"></summary>
+      <div>
+        <label><span data-k="fN1"></span><textarea id="fN1" maxlength="400"></textarea></label>
+        <label><span data-k="fN2"></span><textarea id="fN2" maxlength="400"></textarea></label>
+        <label><span data-k="fN3"></span><textarea id="fN3" maxlength="400"></textarea></label>
+      </div>
+    </details>
+    <button class="btn pri" type="submit" data-k="fGo"></button>
+    <p class="note" data-k="fHow"></p>
+  </form></div></details>
+  <div class="credit">Developer © PP Creations by Paras Pranav · Edu-XR Engine v2.0 · CBSE 2026-27</div>
+</aside>
+
+<div id="quiz" class="glass" role="dialog" aria-modal="true" aria-labelledby="qH">
+  <button class="x" id="qX" type="button" aria-label="Close">×</button>
+  <h2 id="qH" data-k="quizTitle"></h2>
+  <p id="qQ"></p><div id="qO"></div><p id="qF" aria-live="polite"></p>
+</div>
+
+<div id="fail"><div><h2 style="font-family:var(--f-display)">3D engine could not start</h2><p id="failMsg">Check the internet connection and reload. A browser with WebGL is required.</p></div></div>
+
+<script>setTimeout(function(){if(!window.__xr)document.getElementById('fail').classList.add('on')},12000);</script>
+<script>window.XR={courses:[],add:function(c){this.courses.push(c)}};</script>
+<script src="data/bst11.js"></script>
+<script src="data/bst12.js"></script>
+<script src="data/acc11.js"></script>
+<script src="data/acc12.js"></script>
+<script src="data/_ext.js"></script>
+<script src="data/gap11.js"></script>
+<script src="data/gap12a.js"></script>
+<script src="data/gap12b.js"></script>
+<script src="data/gapa11a.js"></script>
+<script src="data/gapa11b.js"></script>
+<script src="data/ncert.js"></script>
+<script src="data/cases.js"></script>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/controls/OrbitControls.js":"./vendor/OrbitControls.js","three/addons/environments/RoomEnvironment.js":"./vendor/RoomEnvironment.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+
+/* ================= 1. TEXT (all UI copy lives here: [en, hi]) ================= */
+const UI={
+  library:['Library','लाइब्रेरी'],prev:['Previous','पिछला'],next:['Next','अगला'],reset:['Reset','रीसेट'],quiz:['Check','जाँचें'],
+  step:['Step','चरण'],of:['of','/'],curated:['Curated by','संकलन'],
+  libTitle:['Courses','पाठ्यक्रम'],nextLesson:['Next lesson','अगला पाठ'],session:['Session 2026-27','सत्र 2026-27'],chapters:['chapters','अध्याय'],models:['3D lessons','3D पाठ'],find:['Search a topic','प्रकरण खोजें'],none:['No lesson found','कोई पाठ नहीं मिला'],makeTitle:['Create your lesson','अपना पाठ बनाएँ'],
+  fTeacher:['Teacher name','शिक्षक का नाम'],fSchool:['School name (optional)','विद्यालय का नाम (वैकल्पिक)'],
+  fPrivacy:['Leave the school blank when sharing publicly.','सार्वजनिक रूप से साझा करते समय विद्यालय का नाम खाली छोड़ें।'],
+  fSubject:['Subject','विषय'],fChapter:['Chapter','अध्याय'],fTopic:['Topic','प्रकरण'],fSub:['Subtopic','उप-प्रकरण'],
+  fNotes:['Add your own notes for the 3 steps (optional)','3 चरणों के लिए अपने नोट्स जोड़ें (वैकल्पिक)'],
+  fN1:['Step 1 · Meaning','चरण 1 · अर्थ'],fN2:['Step 2 · Example','चरण 2 · उदाहरण'],fN3:['Step 3 · Application','चरण 3 · अनुप्रयोग'],
+  fGo:['Generate simulator','सिम्युलेटर बनाएँ'],
+  fHow:['If the subtopic matches a library model, that model opens with your branding. Otherwise a 3-step concept model is built from your text.','यदि उप-प्रकरण लाइब्रेरी के किसी मॉडल से मेल खाता है तो वही मॉडल आपकी ब्रांडिंग के साथ खुलेगा। अन्यथा आपके पाठ से 3-चरणीय अवधारणा मॉडल बनेगा।'],
+  quizTitle:['Check your understanding','अपनी समझ जाँचें'],right:['Correct!','सही उत्तर!'],wrong:['Not yet. Look at the model and try again.','अभी नहीं। मॉडल देखकर फिर प्रयास करें।'],
+  hint:['Tap any 3D object to learn about it. Drag to rotate, pinch to zoom.','जानने के लिए किसी भी 3D वस्तु पर टैप करें। घुमाने के लिए खींचें, ज़ूम के लिए पिंच करें।'],
+  matched:['Opened library model','लाइब्रेरी मॉडल खोला गया'],built:['Concept model built','अवधारणा मॉडल तैयार'],cls:['Class','कक्षा'],skip:['Skip to lesson controls','पाठ नियंत्रण पर जाएँ'],caseBtn:['HOTS Case','HOTS केस']
+};
+const SUBJ={Accountancy:['Accountancy','लेखाशास्त्र'],'Business Studies':['Business Studies','व्यवसाय अध्ययन'],Entrepreneurship:['Entrepreneurship','उद्यमिता'],Other:['Commerce','वाणिज्य']};
+
+/* ================= 2. STATE + i18n ================= */
+const $=s=>document.querySelector(s);
+function XR_BRAND(){return window.XR&&window.XR.brand||null}
+const store={get(k,d){try{const v=localStorage.getItem('xr_'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('xr_'+k,JSON.stringify(v))}catch(e){}}};
+let lang=store.get('lang','en');
+let brand=XR_BRAND()||store.get('brand',{teacher:'Paras Pranav',school:''});
+const t=p=>!p?'':typeof p==='string'?p:lang==='en'?p[0]:lang==='hi'?p[1]:(p[0]===p[1]?p[0]:`${p[0]} (${p[1]})`);
+const tl=p=>!p?'':typeof p==='string'?p:lang==='en'?p[0]:lang==='hi'?p[1]:(p[0]===p[1]?p[0]:`${p[0]}\n${p[1]}`);
+const inr=n=>'₹'+Math.round(n).toLocaleString('en-IN');
+
+/* ================= 3. THREE.JS CORE ================= */
+const canvas=$('#gl');let renderer;
+try{renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})}catch(e){$('#fail').classList.add('on');throw e}
+window.__xr=true;
+renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+const scene=new THREE.Scene();const INK=0x0d1b21;
+scene.background=new THREE.Color(INK);scene.fog=new THREE.Fog(INK,32,95);
+const pm=new THREE.PMREMGenerator(renderer);scene.environment=pm.fromScene(new RoomEnvironment(),.04).texture;pm.dispose();
+const camera=new THREE.PerspectiveCamera(42,1,.1,300);camera.position.set(0,5,13);
+const controls=new OrbitControls(camera,canvas);
+controls.enableDamping=true;controls.dampingFactor=.08;controls.maxPolarAngle=Math.PI*.495;controls.minDistance=3;controls.maxDistance=60;controls.enablePan=false;
+scene.add(new THREE.HemisphereLight(0xcfeef2,0x1a2c33,.55));
+const sun=new THREE.DirectionalLight(0xfff1d6,2.4);sun.position.set(7,13,8);sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-12,right:12,top:12,bottom:-12,near:1,far:40});sun.shadow.bias=-.0004;sun.shadow.radius=4;scene.add(sun);
+const rim=new THREE.DirectionalLight(0x4cc2ad,.7);rim.position.set(-8,5,-9);scene.add(rim);
+{const g=new THREE.Mesh(new THREE.CircleGeometry(70,64),new THREE.MeshStandardMaterial({color:0x10242b,roughness:.95}));g.rotation.x=-Math.PI/2;g.receiveShadow=true;scene.add(g);
+ const p=new THREE.Mesh(new THREE.CylinderGeometry(9.5,9.8,.12,96),new THREE.MeshStandardMaterial({color:0x17323b,roughness:.6,metalness:.2}));p.position.y=.0;p.receiveShadow=true;scene.add(p);
+ const r=new THREE.Mesh(new THREE.TorusGeometry(9.5,.035,8,128),new THREE.MeshStandardMaterial({color:0xf0b23e,emissive:0xf0b23e,emissiveIntensity:.6}));r.rotation.x=Math.PI/2;r.position.y=.07;scene.add(r);}
+const FLOOR=.06;
+
+/* ---- primitives ---- */
+const M=(c,o={})=>new THREE.MeshStandardMaterial({color:c,roughness:.5,metalness:.08,...o});
+const shade=m=>{m.castShadow=true;m.receiveShadow=true;return m};
+const at=(m,x=0,y=0,z=0)=>{m.position.set(x,y,z);return shade(m)};
+const box=(w,h,d,mat,x,y,z)=>at(new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat),x,y,z);
+const cyl=(rt,rb,h,mat,x,y,z,s=40)=>at(new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,s),mat),x,y,z);
+const sph=(r,mat,x,y,z)=>at(new THREE.Mesh(new THREE.SphereGeometry(r,32,20),mat),x,y,z);
+const grp=(x=0,y=0,z=0,...kids)=>{const g=new THREE.Group();g.position.set(x,y,z);kids.forEach(k=>g.add(k));return g};
+const UP=new THREE.Vector3(0,1,0);
+const tube=(a,b,r,mat)=>{const d=b.clone().sub(a),m=cyl(r,r,d.length(),mat,0,0,0,12);m.position.copy(a).addScaledVector(d,.5);m.quaternion.setFromUnitVectors(UP,d.normalize());return m};
+const ease=x=>x<.5?2*x*x:1-Math.pow(-2*x+2,2)/2;
+const GOLD=()=>M(0xe6b53c,{metalness:.9,roughness:.25}),STEEL=()=>M(0x9aaeb7,{metalness:.85,roughness:.28});
+function mkPerson(c=0x4cc2ad){const m=M(c),skin=M(0xd9a47a,{roughness:.7});
+  return grp(0,0,0,at(new THREE.Mesh(new THREE.CapsuleGeometry(.3,.62,8,20),m),0,.72,0),sph(.23,skin,0,1.55,0),box(.3,.34,.14,M(0xf0b23e),.42,.6,.1))}
+function mkShop(){const g=grp(0,0,0,box(1.7,1.15,1.3,M(0xe9dfc8),0,.58,0),box(1.9,.1,1.5,M(0x39525b),0,1.2,0),box(.42,.72,.05,M(0x5a3b28),-.4,.36,.66),box(.6,.42,.05,M(0x8fd3e8,{metalness:.5,roughness:.1}),.35,.6,.66));
+  const aw=box(1.8,.08,.6,M(0xe8705c),0,1.02,.88);aw.rotation.x=.35;g.add(aw);g.add(box(1,.26,.06,M(0xf0b23e),0,1.42,.6));return g}
+
+/* ================= 4. LESSON LIBRARY ================= */
+/* Each lesson: meta + steps[3] + quiz + build(c) -> {update, actions, readout, onStep, reset}. Add new lessons here. */
+const LIB=[
+{id:'accounting-equation',subj:'Accountancy',cls:'XI',keys:'accounting equation assets liabilities capital dual aspect balance sheet transaction owner equity',
+ chap:['Recording of Transactions I','लेन-देनों का अभिलेखन I'],topic:['Accounting Equation','लेखांकन समीकरण'],sub:['Assets = Liabilities + Capital','परिसंपत्तियाँ = दायित्व + पूँजी'],
+ steps:[
+  {h:['The equation is a balance','समीकरण एक तराज़ू है'],p:['Everything a business owns (assets) is financed either by outsiders (liabilities) or by the owner (capital). So the two pans must always weigh the same.','व्यवसाय के पास जो कुछ है (परिसंपत्तियाँ), उसका वित्त या तो बाहरी लोगों (दायित्व) से आता है या स्वामी (पूँजी) से। इसलिए दोनों पलड़े सदा बराबर रहते हैं।'],cam:[0,4.6,12],tgt:[0,2.9,0]},
+  {h:['Every transaction has two effects','हर लेन-देन के दो प्रभाव'],p:['Press the transaction button and watch closely. One side changes first, the scale tilts, then the second effect lands and balance returns. This is the dual aspect.','लेन-देन का बटन दबाएँ और ध्यान से देखें। पहले एक पक्ष बदलता है, तराज़ू झुकता है, फिर दूसरा प्रभाव आता है और संतुलन लौट आता है। यही द्वि-पक्ष अवधारणा है।'],cam:[-5,4.2,9.5],tgt:[0,2.9,0]},
+  {h:['It never goes out of balance','संतुलन कभी नहीं बिगड़ता'],p:['Apply all three transactions. Totals change every time, yet Assets always equal Liabilities + Capital. A balance sheet is this equation written in detail.','तीनों लेन-देन लागू करें। योग हर बार बदलता है, फिर भी परिसंपत्तियाँ सदा दायित्व + पूँजी के बराबर रहती हैं। स्थिति विवरण इसी समीकरण का विस्तृत रूप है।'],cam:[4.5,5.4,10.5],tgt:[0,2.9,0]}],
+ quiz:{q:['Furniture is bought on credit for ₹10,000. What happens to the equation?','₹10,000 का फर्नीचर उधार खरीदा गया। समीकरण पर क्या प्रभाव पड़ेगा?'],a:1,o:[['Assets increase, Capital increases','परिसंपत्तियाँ बढ़ेंगी, पूँजी बढ़ेगी'],['Assets increase, Liabilities increase','परिसंपत्तियाँ बढ़ेंगी, दायित्व बढ़ेंगे'],['Assets decrease, Liabilities decrease','परिसंपत्तियाँ घटेंगी, दायित्व घटेंगे'],['No change at all','कोई परिवर्तन नहीं']]},
+ build(c){
+  const steel=STEEL(),s={A:0,L:0,C:0,n:0};
+  const TX=[{dA:5e4,dL:0,dC:5e4,l:['1. Start business with cash ₹50,000','1. ₹50,000 नकद से व्यवसाय प्रारंभ']},{dA:1e4,dL:1e4,dC:0,l:['2. Buy furniture on credit ₹10,000','2. ₹10,000 का फर्नीचर उधार खरीदा']},{dA:-4e3,dL:-4e3,dC:0,l:['3. Pay creditor ₹4,000','3. लेनदार को ₹4,000 चुकाए']}];
+  c.add(cyl(1.3,1.55,.34,M(0x5c3f2b,{roughness:.7}),0,FLOOR+.17,0));c.add(cyl(.11,.16,3.5,steel,0,2,0));
+  const beam=grp(0,3.8,0,box(5.8,.12,.2,steel,0,0,0),sph(.2,GOLD(),0,0,0));c.add(beam);
+  c.info(beam,['Dual aspect','द्वि-पक्ष अवधारणा'],['Every transaction affects at least two accounts with equal amounts, so the beam returns to level.','प्रत्येक लेन-देन कम से कम दो खातों को समान राशि से प्रभावित करता है, इसलिए डंडी फिर सीधी हो जाती है।']);
+  const pan=x=>{const p=grp(x,0,0,cyl(.016,.016,1.5,steel,0,-.75,0,8),cyl(1.15,.95,.12,steel,0,-1.56,0));beam.add(p);return p};
+  const Lp=pan(-2.7),Rp=pan(2.7);
+  const col=(par,mat,x,r)=>{const m=cyl(r,r,1,mat,x,-1.5,0);m.geometry.translate(0,.5,0);m.scale.y=.001;par.add(m);return m};
+  const cA=col(Lp,GOLD(),0,.6),cL=col(Rp,M(0xe8705c,{roughness:.35}),-.5,.4),cC=col(Rp,M(0x4cc2ad,{roughness:.35}),.5,.4);
+  c.info(Lp,['Assets','परिसंपत्तियाँ'],['Economic resources owned by the business: cash, furniture, stock, debtors.','व्यवसाय के स्वामित्व वाले आर्थिक संसाधन: रोकड़, फर्नीचर, स्टॉक, देनदार।']);
+  c.info(cL,['Liabilities','दायित्व'],['Amounts the business owes to outsiders, such as creditors and loans.','वह राशि जो व्यवसाय को बाहरी लोगों को चुकानी है, जैसे लेनदार और ऋण।']);
+  c.info(cC,['Capital','पूँजी'],['The owner’s claim on the assets of the business.','व्यवसाय की परिसंपत्तियों पर स्वामी का दावा।']);
+  c.info(Rp,['Liabilities + Capital','दायित्व + पूँजी'],['The two sources that finance all assets: outsiders and the owner.','सभी परिसंपत्तियों के वित्त के दो स्रोत: बाहरी लोग और स्वामी।']);
+  c.label(Lp,['Assets','परिसंपत्तियाँ'],-2.1);c.label(Rp,['Liabilities + Capital','दायित्व + पूँजी'],-2.1);
+  const H=v=>Math.max(.001,v/25000);
+  return{
+   update(_,dt){const k=Math.min(1,dt*5);cA.scale.y+=(H(s.A)-cA.scale.y)*k;cL.scale.y+=(H(s.L)-cL.scale.y)*k;cC.scale.y+=(H(s.C)-cC.scale.y)*k;
+    const tg=THREE.MathUtils.clamp((s.A-s.L-s.C)/5e4*.24,-.24,.24);beam.rotation.z+=(tg-beam.rotation.z)*Math.min(1,dt*4);Lp.rotation.z=Rp.rotation.z=-beam.rotation.z},
+   actions:[{label:()=>s.n<3?TX[s.n].l:['All 3 transactions recorded','तीनों लेन-देन दर्ज'],off:()=>s.n>=3||s.busy,run(){const x=TX[s.n++];s.busy=1;s.A+=x.dA;c.after(.9,()=>{s.L+=x.dL;s.C+=x.dC;s.busy=0;c.refresh()})}},
+            {label:()=>['Clear the scale','तराज़ू खाली करें'],run(){s.A=s.L=s.C=s.n=0}}],
+   readout:()=>[`Assets ${inr(s.A)} = Liabilities ${inr(s.L)} + Capital ${inr(s.C)}`,`परिसंपत्तियाँ ${inr(s.A)} = दायित्व ${inr(s.L)} + पूँजी ${inr(s.C)}`],
+   reset(){s.A=s.L=s.C=s.n=0;s.busy=0}}}},
+
+{id:'channels-of-distribution',subj:'Business Studies',cls:'XII',keys:'channels distribution supply chain physical place wholesaler retailer manufacturer consumer direct indirect zero level marketing',
+ chap:['Marketing','विपणन'],topic:['Place Mix: Channels of Distribution','स्थान मिश्र: वितरण के माध्यम'],sub:['Direct and Indirect Channels','प्रत्यक्ष एवं अप्रत्यक्ष माध्यम'],
+ steps:[
+  {h:['Zero-level channel (direct)','शून्य-स्तरीय माध्यम (प्रत्यक्ष)'],p:['The manufacturer sells straight to the consumer with no intermediary. Examples: company-owned outlets, online selling, mail order.','निर्माता बिना किसी मध्यस्थ के सीधे उपभोक्ता को बेचता है। उदाहरण: कंपनी के अपने आउटलेट, ऑनलाइन बिक्री, डाक द्वारा बिक्री।'],cam:[0,6.5,14],tgt:[0,.9,1]},
+  {h:['One-level channel','एक-स्तरीय माध्यम'],p:['One intermediary, the retailer, stands between manufacturer and consumer. Common for cars and large appliances sold through company-approved dealers.','निर्माता और उपभोक्ता के बीच एक मध्यस्थ, फुटकर विक्रेता, होता है। कार और बड़े उपकरण प्रायः कंपनी-अनुमोदित विक्रेताओं से इसी तरह बिकते हैं।'],cam:[2.5,5.5,13],tgt:[.8,.9,1]},
+  {h:['Two-level channel','द्वि-स्तरीय माध्यम'],p:['Wholesaler and retailer both link the chain. Most consumer goods such as soap, salt and oil travel this way to reach a wide market.','थोक विक्रेता और फुटकर विक्रेता दोनों कड़ी जोड़ते हैं। साबुन, नमक, तेल जैसी अधिकांश उपभोक्ता वस्तुएँ विस्तृत बाज़ार तक इसी मार्ग से पहुँचती हैं।'],cam:[-1,7.5,14.5],tgt:[0,.9,1]}],
+ quiz:{q:['Manufacturer → Retailer → Consumer is which channel?','निर्माता → फुटकर विक्रेता → उपभोक्ता कौन-सा माध्यम है?'],a:1,o:[['Zero-level','शून्य-स्तरीय'],['One-level','एक-स्तरीय'],['Two-level','द्वि-स्तरीय'],['Three-level','त्रि-स्तरीय']]},
+ build(c){
+  const X=[-6.2,-2.1,2.1,6.2];let level=0,u=0;
+  const N=[['Manufacturer','निर्माता'],['Wholesaler','थोक विक्रेता'],['Retailer','फुटकर विक्रेता'],['Consumer','उपभोक्ता']];
+  const D=[['Produces the goods and starts the channel.','वस्तुओं का उत्पादन करता है और माध्यम की शुरुआत करता है।'],['Buys in bulk from the manufacturer, stores, and sells in smaller lots to retailers.','निर्माता से थोक में खरीदता है, भंडारण करता है और फुटकर विक्रेताओं को छोटी मात्रा में बेचता है।'],['Sells directly to the final consumer in small quantities.','अंतिम उपभोक्ता को कम मात्रा में सीधे बेचता है।'],['The final user for whom the product is made.','अंतिम उपयोगकर्ता जिसके लिए उत्पाद बनाया गया है।']];
+  const fac=grp(X[0],FLOOR,0,box(2.2,1.5,1.7,M(0xb85a42),0,.75,0),box(2.3,.12,1.8,M(0x39525b),0,1.56,0),cyl(.2,.25,1.5,M(0x7c8a90),-.6,2.3,-.3),cyl(.2,.25,1.1,M(0x7c8a90),.1,2.1,-.3),box(.6,.8,.05,M(0x2a3a40),.5,.4,.86));
+  const wh=grp(X[1],FLOOR,0,box(2.3,1.25,1.9,M(0x4f7d95),0,.62,0),box(2.5,.12,2.1,M(0x2e4b5a),0,1.3,0),box(1,.9,.05,M(0x22343c),0,.45,.96),box(.5,.5,.5,M(0xb98a52),1.5,.25,.6),box(.5,.5,.5,M(0xb98a52),1.5,.75,.6),box(.5,.5,.5,M(0xa97c48),1.5,.25,0));
+  const shop=mkShop();shop.position.set(X[2],FLOOR,0);
+  const con=mkPerson();con.position.set(X[3],FLOOR,.2);
+  const st=[fac,wh,shop,con];st.forEach((g,i)=>{c.add(g);c.info(g,N[i],D[i]);c.label(g,N[i],i===3?2.2:(i===0?3.4:2.1))});
+  c.add(box(15.5,.05,1.5,M(0x1b2a30,{roughness:.9}),0,FLOOR+.02,2.1));for(let i=-7;i<=7;i+=1.4)c.add(box(.6,.02,.08,M(0xf0b23e),i,FLOOR+.06,2.1));
+  const truck=grp(X[0],FLOOR,2.1,box(1.15,.72,.74,M(0xf3f1ea,{roughness:.3}),-.15,.7,0),box(.5,.56,.74,M(0xf0b23e,{roughness:.3}),.72,.62,0),box(.3,.25,.6,M(0x8fd3e8,{metalness:.6,roughness:.1}),.82,.74,0));
+  [-.45,.65].forEach(x=>{const w=cyl(.18,.18,.8,M(0x14181a,{roughness:.9}),x,.2,0,20);w.rotation.x=Math.PI/2;truck.add(w)});c.add(truck);
+  c.info(truck,['Physical movement of goods','वस्तुओं का भौतिक संचलन'],['Goods move through the channel to be available at the right place and time.','वस्तुएँ माध्यम से होकर सही स्थान और सही समय पर उपलब्ध होती हैं।']);
+  const dim=(g,d)=>{g.userData.dim=d;g.traverse(o=>{if(o.isMesh){o.material.transparent=true;o.material.opacity=d?.13:1;o.castShadow=!d}})};
+  const path=()=>level===0?[0,3]:level===1?[0,2,3]:[0,1,2,3];
+  const set=l=>{level=l;u=0;dim(wh,l<2);dim(shop,l<1)};set(0);
+  return{
+   update(_,dt){const p=path(),n=p.length-1;u=(u+dt*.42/n)%1.12;const q=Math.min(u,.9999)*n,i=Math.floor(q),f=ease(q-i);
+    truck.position.x=THREE.MathUtils.lerp(X[p[i]],X[p[i+1]],f);truck.position.y=FLOOR+Math.abs(Math.sin(u*90))*.015},
+   onStep:i=>set(i),
+   actions:[0,1,2].map(i=>({label:()=>[['Direct','प्रत्यक्ष'],['One-level','एक-स्तरीय'],['Two-level','द्वि-स्तरीय']][i],on:()=>level===i,run:()=>set(i)})),
+   readout:()=>{const p=path();return[p.map(i=>N[i][0]).join(' → '),p.map(i=>N[i][1]).join(' → ')]},
+   reset(){set(0)}}}},
+
+{id:'maslow-need-hierarchy',subj:'Business Studies',cls:'XII',keys:'maslow need hierarchy motivation directing physiological safety esteem self actualisation actualization belonging affiliation',
+ chap:['Directing','निर्देशन'],topic:['Motivation','अभिप्रेरणा'],sub:["Maslow's Need Hierarchy Theory",'मास्लो का आवश्यकता-क्रम सिद्धांत'],
+ steps:[
+  {h:['Five needs, arranged in order','पाँच आवश्यकताएँ, एक क्रम में'],p:['Human needs form a hierarchy from basic to higher: physiological, safety, affiliation, esteem and self-actualisation. Tap each level of the pyramid.','मानवीय आवश्यकताएँ आधारभूत से उच्च स्तर तक एक क्रम बनाती हैं: शारीरिक, सुरक्षा, संबद्धता, सम्मान और आत्म-सिद्धि। पिरामिड के हर स्तर पर टैप करें।'],cam:[0,5,12.5],tgt:[0,2.2,0]},
+  {h:['A satisfied need no longer motivates','संतुष्ट आवश्यकता अभिप्रेरित नहीं करती'],p:['Press “Satisfy this need”. The satisfied level fades and the next higher level lights up. Only the next unsatisfied need motivates a person.','“यह आवश्यकता पूरी करें” दबाएँ। संतुष्ट स्तर फीका पड़ जाता है और अगला उच्च स्तर चमकने लगता है। केवल अगली असंतुष्ट आवश्यकता ही व्यक्ति को अभिप्रेरित करती है।'],cam:[6,4.5,10],tgt:[0,2.2,0]},
+  {h:['How a manager uses it','प्रबंधक इसका उपयोग कैसे करता है'],p:['Find the level an employee is at, then offer the matching incentive: basic salary, job security and pension, cordial relations, job title and recognition, growth and achievement.','पता करें कि कर्मचारी किस स्तर पर है, फिर उसके अनुरूप प्रोत्साहन दें: मूल वेतन, नौकरी की सुरक्षा और पेंशन, सौहार्दपूर्ण संबंध, पद और मान्यता, विकास और उपलब्धि।'],cam:[-5.5,6.5,10],tgt:[0,2.2,0]}],
+ quiz:{q:['Job security and a pension plan satisfy which need?','नौकरी की सुरक्षा और पेंशन योजना कौन-सी आवश्यकता पूरी करती हैं?'],a:1,o:[['Physiological needs','शारीरिक आवश्यकताएँ'],['Safety/Security needs','सुरक्षा आवश्यकताएँ'],['Esteem needs','सम्मान आवश्यकताएँ'],['Self-actualisation needs','आत्म-सिद्धि आवश्यकताएँ']]},
+ build(c){
+  const N=[['Basic physiological needs','आधारभूत शारीरिक आवश्यकताएँ'],['Safety/Security needs','सुरक्षा आवश्यकताएँ'],['Affiliation/Belonging needs','संबद्धता/अपनत्व आवश्यकताएँ'],['Esteem needs','सम्मान आवश्यकताएँ'],['Self-actualisation needs','आत्म-सिद्धि आवश्यकताएँ']];
+  const D=[['Hunger, thirst, shelter, sleep. At work: basic salary.','भूख, प्यास, आवास, नींद। कार्यस्थल पर: मूल वेतन।'],['Protection from physical and emotional harm. At work: job security, stability of income, pension plans.','शारीरिक और भावनात्मक हानि से सुरक्षा। कार्यस्थल पर: नौकरी की सुरक्षा, आय की स्थिरता, पेंशन योजनाएँ।'],['Affection, acceptance, friendship. At work: cordial relations with colleagues.','स्नेह, स्वीकृति, मित्रता। कार्यस्थल पर: सहकर्मियों से सौहार्दपूर्ण संबंध।'],['Self-respect, status, recognition, attention. At work: job title.','आत्म-सम्मान, प्रतिष्ठा, मान्यता, ध्यान। कार्यस्थल पर: पद।'],['The drive to become what one is capable of: growth, self-fulfilment, achievement of goals.','वह बनने की प्रेरणा जिसके योग्य व्यक्ति है: विकास, आत्म-संतुष्टि, लक्ष्यों की प्राप्ति।']];
+  const COL=[0xc8553d,0xe08a3c,0xe2b23a,0x57b39a,0x3f88c5],grey=new THREE.Color(0x4a5a60);let lit=0;
+  const tiers=COL.map((col,i)=>{const rb=3.5-i*.66,rt=i===4?.12:rb-.66,m=cyl(rt,rb,.8,M(col,{roughness:.4,emissive:col,emissiveIntensity:0}),0,FLOOR+.42+i*.84,0,4);
+    m.rotation.y=Math.PI/4;m.userData.base=new THREE.Color(col);c.add(m);c.info(m,N[i],D[i]);c.label(m,N[i],0);return m});
+  const orb=sph(.2,M(0xfff3c4,{emissive:0xf0b23e,emissiveIntensity:2.2}),3.2,1,0);orb.castShadow=false;c.add(orb);
+  return{
+   update(tm,dt){tiers.forEach((m,i)=>{const done=i<lit,act=i===lit;m.material.color.lerp(done?grey:m.userData.base,Math.min(1,dt*4));
+     m.material.emissiveIntensity=act?.28+.2*Math.sin(tm*4):0});
+    const i=Math.min(lit,4),ty=FLOOR+.42+i*.84+(lit>4?.9:0),tx=lit>4?0:3.9-i*.66;orb.position.y+=(ty-orb.position.y)*Math.min(1,dt*4);orb.position.x+=(tx-orb.position.x)*Math.min(1,dt*4)},
+   actions:[{label:()=>lit<5?['Satisfy this need','यह आवश्यकता पूरी करें']:['All needs satisfied','सभी आवश्यकताएँ संतुष्ट'],off:()=>lit>=5,run(){lit++}},{label:()=>['Start again','फिर से शुरू करें'],run(){lit=0}}],
+   readout:()=>lit<5?[`Motivating now: ${N[lit][0]}`,`अभी अभिप्रेरक: ${N[lit][1]}`]:['All five levels satisfied','पाँचों स्तर संतुष्ट'],
+   reset(){lit=0}}}},
+
+{id:'break-even-analysis',subj:'Entrepreneurship',cls:'XII',keys:'break even analysis point bep fixed variable cost contribution business arithmetic revenue profit loss units',
+ chap:['Business Arithmetic','व्यावसायिक अंकगणित'],topic:['Break-even Analysis','सम-विच्छेद विश्लेषण'],sub:['Break-even Point for a Single Product','एकल उत्पाद का सम-विच्छेद बिंदु'],
+ steps:[
+  {h:['Costs: fixed and variable','लागतें: स्थिर और परिवर्तनशील'],p:['Fixed cost (₹20,000) stays flat whatever the output. Variable cost is ₹30 per unit, so total cost climbs from the fixed-cost line as units rise.','स्थिर लागत (₹20,000) उत्पादन कितना भी हो, समान रहती है। परिवर्तनशील लागत ₹30 प्रति इकाई है, इसलिए कुल लागत स्थिर लागत रेखा से ऊपर चढ़ती जाती है।'],cam:[0,3.6,11.5],tgt:[0,2.7,0]},
+  {h:['Revenue line','आगम रेखा'],p:['Each unit sells at ₹50, so revenue starts at zero and rises faster than cost. Each unit contributes ₹50 − ₹30 = ₹20 towards fixed cost.','हर इकाई ₹50 में बिकती है, इसलिए आगम शून्य से शुरू होकर लागत से तेज़ बढ़ता है। हर इकाई स्थिर लागत की ओर ₹50 − ₹30 = ₹20 का अंशदान देती है।'],cam:[-3.5,3.4,10.5],tgt:[0,2.7,0]},
+  {h:['Break-even point','सम-विच्छेद बिंदु'],p:['BEP (units) = Fixed cost ÷ (Selling price − Variable cost per unit) = 20,000 ÷ 20 = 1,000 units. Below it there is loss, above it profit. Move the units and test it.','सम-विच्छेद बिंदु (इकाइयाँ) = स्थिर लागत ÷ (विक्रय मूल्य − प्रति इकाई परिवर्तनशील लागत) = 20,000 ÷ 20 = 1,000 इकाइयाँ। इससे नीचे हानि, ऊपर लाभ। इकाइयाँ बदलकर जाँचें।'],cam:[2.5,3.8,10],tgt:[0,2.7,0]}],
+ quiz:{q:['Fixed cost ₹20,000, selling price ₹50, variable cost ₹30 per unit. Break-even point?','स्थिर लागत ₹20,000, विक्रय मूल्य ₹50, परिवर्तनशील लागत ₹30 प्रति इकाई। सम-विच्छेद बिंदु?'],a:2,o:[['400 units','400 इकाइयाँ'],['667 units','667 इकाइयाँ'],['1,000 units','1,000 इकाइयाँ'],['2,000 units','2,000 इकाइयाँ']]},
+ build(c){
+  const FC=2e4,SP=50,VC=30,QM=2000,RM=1e5,y0=FLOOR+.5;let q=400,stp=0;
+  const P=(u,r,z=0)=>new THREE.Vector3(-4+u/QM*8,y0+r/RM*5,z);
+  c.add(box(9,6,.1,M(0x142d36,{roughness:.8}),0,y0+2.6,-.12));
+  const gm=M(0x2c4a54,{roughness:.9});for(let i=1;i<=5;i++){c.add(tube(P(0,i*2e4,-.05),P(QM,i*2e4,-.05),.012,gm));}for(let i=1;i<=4;i++)c.add(tube(P(i*500,0,-.05),P(i*500,RM,-.05),.012,gm));
+  const ax=STEEL();c.add(tube(P(0,0),P(QM,0),.035,ax));c.add(tube(P(0,0),P(0,RM),.035,ax));
+  const fc=tube(P(0,FC),P(QM,FC),.045,M(0xe08a3c,{emissive:0xe08a3c,emissiveIntensity:.25}));
+  const tc=tube(P(0,FC),P(QM,FC+VC*QM),.055,M(0xe8705c,{emissive:0xe8705c,emissiveIntensity:.25}));
+  const tr=tube(P(0,0),P(QM,SP*QM),.055,M(0x4cc2ad,{emissive:0x4cc2ad,emissiveIntensity:.25}));
+  const bep=sph(.2,M(0xfff3c4,{emissive:0xf0b23e,emissiveIntensity:1.6}),0,0,0);bep.position.copy(P(1000,5e4,.05));
+  [fc,tc,tr,bep].forEach(o=>c.add(o));
+  c.info(fc,['Fixed cost','स्थिर लागत'],['Does not change with output: rent, salaries, insurance. Here ₹20,000.','उत्पादन के साथ नहीं बदलती: किराया, वेतन, बीमा। यहाँ ₹20,000।']);
+  c.info(tc,['Total cost','कुल लागत'],['Fixed cost + variable cost. Variable cost here is ₹30 for every unit made.','स्थिर लागत + परिवर्तनशील लागत। यहाँ परिवर्तनशील लागत हर इकाई पर ₹30 है।']);
+  c.info(tr,['Total revenue','कुल आगम'],['Units sold × selling price. Here ₹50 per unit.','बेची गई इकाइयाँ × विक्रय मूल्य। यहाँ ₹50 प्रति इकाई।']);
+  c.info(bep,['Break-even point','सम-विच्छेद बिंदु'],['Total revenue = total cost. No profit, no loss. Here 1,000 units, ₹50,000.','कुल आगम = कुल लागत। न लाभ, न हानि। यहाँ 1,000 इकाइयाँ, ₹50,000।']);
+  const lf=sph(.01,ax,0,0,0),lt=sph(.01,ax,0,0,0),lr=sph(.01,ax,0,0,0),lx=sph(.01,ax,0,0,0);lf.position.copy(P(250,FC));lt.position.copy(P(QM,FC+VC*QM));lr.position.copy(P(QM,SP*QM));lx.position.copy(P(1000,0));
+  [lf,lt,lr,lx].forEach(o=>c.add(o));c.label(lf,['Fixed cost','स्थिर लागत'],.28);c.label(lt,['Total cost','कुल लागत'],-.3);c.label(lr,['Revenue','आगम'],.3);c.label(lx,['Units →','इकाइयाँ →'],-.3);c.label(bep,['BEP','सम-विच्छेद बिंदु'],.42);
+  lr.userData.follow=tr;
+  const pole=cyl(.02,.02,5,M(0xffffff,{transparent:true,opacity:.45}),0,y0+2.5,.1,8);pole.castShadow=false;
+  const dR=sph(.11,M(0x4cc2ad),0,0,.1),dC=sph(.11,M(0xe8705c),0,0,.1);
+  const barM=M(0x5fcf8e,{transparent:true,opacity:.85,emissive:0x5fcf8e,emissiveIntensity:.3}),bar=box(.26,1,.12,barM,0,0,.1);
+  const mk=grp(0,0,0,pole,dR,dC,bar);c.add(mk);
+  const draw=()=>{const R=SP*q,C=FC+VC*q,x=P(q,0).x;pole.position.x=x;dC.position.copy(P(q,C,.1));dR.position.copy(P(q,R,.1));
+    const h=Math.abs(R-C)/RM*5;bar.scale.y=Math.max(.001,h);bar.position.set(x,y0+(R+C)/2/RM*5,.1);const col=R>=C?0x5fcf8e:0xe8705c;barM.color.setHex(col);barM.emissive.setHex(col);
+    tr.visible=dR.visible=stp>=1;bar.visible=stp>=1;bep.visible=stp>=2};draw();
+  const mv=d=>{q=THREE.MathUtils.clamp(q+d,0,QM);draw()};
+  return{
+   update(){},onStep(i){stp=i;if(i===2)q=1000;draw()},
+   actions:[{label:()=>['− 200 units','− 200 इकाइयाँ'],off:()=>q<=0,run:()=>mv(-200)},{label:()=>['+ 200 units','+ 200 इकाइयाँ'],off:()=>q>=QM,run:()=>mv(200)}],
+   readout:()=>{const R=SP*q,C=FC+VC*q,d=R-C,n=q.toLocaleString('en-IN');const pe=d>0?`Profit ${inr(d)}`:d<0?`Loss ${inr(-d)}`:'No profit, no loss',ph=d>0?`लाभ ${inr(d)}`:d<0?`हानि ${inr(-d)}`:'न लाभ, न हानि';
+    return stp<1?[`Units ${n} · Total cost ${inr(C)}`,`इकाइयाँ ${n} · कुल लागत ${inr(C)}`]:[`Units ${n} · Revenue ${inr(R)} · Cost ${inr(C)} · ${pe}`,`इकाइयाँ ${n} · आगम ${inr(R)} · लागत ${inr(C)} · ${ph}`]},
+   reset(){q=400;stp=0;draw()}}}},
+
+{id:'marketing-mix',subj:'Business Studies',cls:'XII',keys:'marketing mix 4ps four product price place promotion elements',
+ chap:['Marketing','विपणन'],topic:['Marketing Mix','विपणन मिश्र'],sub:['The Four Ps: Product, Price, Place, Promotion','चार P: उत्पाद, मूल्य, स्थान, प्रवर्तन'],
+ steps:[
+  {h:['The offer: Product and Price','प्रस्ताव: उत्पाद और मूल्य'],p:['Product is what the firm offers, including quality, branding, labelling and packaging. Price is the money the customer pays to obtain it.','उत्पाद वह है जो फर्म प्रस्तुत करती है, जिसमें गुणवत्ता, ब्रांडिंग, लेबलिंग और पैकेजिंग शामिल हैं। मूल्य वह राशि है जो ग्राहक उसे पाने के लिए चुकाता है।'],cam:[-3,5,9.5],tgt:[-1.2,1.1,.6]},
+  {h:['Place: making it available','स्थान: उपलब्ध कराना'],p:['Place, or physical distribution, covers the channels and the movement of goods so the product is available where and when customers want it.','स्थान या भौतिक वितरण में वे माध्यम और वस्तुओं का संचलन शामिल है जिनसे उत्पाद वहाँ और तब उपलब्ध हो जहाँ और जब ग्राहक चाहे।'],cam:[5,4.5,7.5],tgt:[1.6,1.1,-.6]},
+  {h:['Promotion: informing and persuading','प्रवर्तन: सूचित और प्रेरित करना'],p:['Advertising, personal selling, sales promotion and public relations tell customers about the product and persuade them to buy. Press “Blend the mix” to see all four work as one.','विज्ञापन, वैयक्तिक विक्रय, विक्रय संवर्धन और जन-संपर्क ग्राहकों को उत्पाद की जानकारी देते और खरीदने को प्रेरित करते हैं। चारों को एक साथ काम करते देखने के लिए “मिश्र मिलाएँ” दबाएँ।'],cam:[0,7.5,11],tgt:[0,1,0]}],
+ quiz:{q:['Branding and packaging decisions belong to which element?','ब्रांडिंग और पैकेजिंग के निर्णय किस तत्व से संबंधित हैं?'],a:0,o:[['Product','उत्पाद'],['Price','मूल्य'],['Place','स्थान'],['Promotion','प्रवर्तन']]},
+ build(c){
+  const R=3.6,ang=[135,45,-45,-135].map(a=>a*Math.PI/180),col=[0x3f88c5,0xf0b23e,0x4cc2ad,0xe8705c];
+  const N=[['Product','उत्पाद'],['Price','मूल्य'],['Place','स्थान'],['Promotion','प्रवर्तन']];
+  const D=[['Goods or services offered: variety, quality, design, branding, packaging, labelling.','प्रस्तुत वस्तुएँ या सेवाएँ: विविधता, गुणवत्ता, डिज़ाइन, ब्रांडिंग, पैकेजिंग, लेबलिंग।'],['Amount customers pay: pricing objectives, discounts, credit terms.','ग्राहक द्वारा चुकाई जाने वाली राशि: मूल्य-निर्धारण उद्देश्य, छूट, उधार की शर्तें।'],['Channels of distribution and physical movement: transport, warehousing, inventory.','वितरण के माध्यम और भौतिक संचलन: परिवहन, भंडारण, स्टॉक।'],['Communication with the market: advertising, personal selling, sales promotion, public relations.','बाज़ार से संप्रेषण: विज्ञापन, वैयक्तिक विक्रय, विक्रय संवर्धन, जन-संपर्क।']];
+  const item=[
+   grp(0,.9,0,box(.9,.9,.9,M(0x3f88c5,{roughness:.3}),0,0,0),box(.93,.93,.16,GOLD(),0,0,0),box(.16,.93,.93,GOLD(),0,0,0)),
+   (()=>{const g=grp(0,.95,0,box(1,.6,.09,M(0xf0b23e,{roughness:.35}),0,0,0));const coin=cyl(.3,.3,.07,GOLD(),.15,.05,.2);coin.rotation.x=Math.PI/2;const hole=cyl(.07,.07,.1,M(0x10242b),-.35,.15,0,16);hole.rotation.x=Math.PI/2;g.add(coin,hole);g.rotation.z=.2;return g})(),
+   (()=>{const s=mkShop();s.scale.setScalar(.62);s.position.y=.3;return s})(),
+   (()=>{const cone=at(new THREE.Mesh(new THREE.CylinderGeometry(.5,.13,.95,36,1,true),M(0xe8705c,{side:THREE.DoubleSide,roughness:.35})));cone.rotation.z=-Math.PI/2;const g=grp(0,1,0,cone,cyl(.13,.13,.3,M(0x39525b),-.6,0,0),box(.1,.45,.1,M(0x39525b),-.5,-.3,0));g.rotation.y=.5;return g})()];
+  const ped=item.map((it,i)=>{const g=grp(Math.cos(ang[i])*R,FLOOR,-Math.sin(ang[i])*R,cyl(1.05,1.15,.3,M(0x1f3d47,{roughness:.4,metalness:.3}),0,.15,0),cyl(1.07,1.07,.04,M(col[i],{emissive:col[i],emissiveIntensity:.5}),0,.31,0),it);
+    it.userData.y0=it.position.y;g.userData.a=ang[i];c.add(g);c.info(g,N[i],D[i]);c.label(g,N[i],2.25);return g});
+  const cust=mkPerson(0xeaf3f4);cust.position.y=FLOOR+.12;const core=grp(0,0,0,cyl(.8,.9,.12,M(0x2a4a55),0,FLOOR+.06,0),cust);c.add(core);
+  c.info(core,['Target market','लक्षित बाज़ार'],['The customers whose needs the firm chooses to serve. All four Ps are combined around them.','वे ग्राहक जिनकी आवश्यकताएँ पूरी करना फर्म चुनती है। चारों P इन्हीं के इर्द-गिर्द मिलाए जाते हैं।']);c.label(core,['Target market','लक्षित बाज़ार'],2.15);
+  let r=R,rt=R;
+  return{
+   update(tm,dt){r+=(rt-r)*Math.min(1,dt*3);ped.forEach((g,i)=>{g.position.set(Math.cos(g.userData.a)*r,FLOOR,-Math.sin(g.userData.a)*r);const it=item[i];it.position.y=it.userData.y0+Math.sin(tm*1.6+i)*.07;it.rotation.y+=dt*.35})},
+   actions:[{label:()=>['Blend the mix','मिश्र मिलाएँ'],off:()=>rt<R,run(){rt=1.9;c.after(2.2,()=>{rt=R;c.refresh()})}}],
+   readout:()=>null,reset(){rt=R}}}},
+
+{id:'journal-ledger-trial-balance',subj:'Accountancy',cls:'XI',keys:'journal ledger trial balance posting accounting process cycle voucher source document books original entry debit credit',
+ chap:['Recording of Transactions','लेन-देनों का अभिलेखन'],topic:['The Accounting Process','लेखांकन प्रक्रिया'],sub:['Journal → Ledger → Trial Balance','रोजनामचा → खाता बही → तलपट'],
+ steps:[
+  {h:['Record: voucher to Journal','अभिलेखन: प्रमाणक से रोजनामचा'],p:['A transaction begins with a source document. From it the entry is recorded date-wise in the Journal, the book of original entry, with debit and credit.','लेन-देन स्रोत प्रलेख से शुरू होता है। उससे प्रविष्टि रोजनामचा, यानी प्रारंभिक प्रविष्टि की पुस्तक, में तिथि-क्रम से नाम और जमा के साथ दर्ज होती है।'],cam:[-3.6,4.2,8.5],tgt:[-3.6,.9,0]},
+  {h:['Classify: posting to the Ledger','वर्गीकरण: खाता बही में खतौनी'],p:['Each journal entry is posted to the accounts it affects in the Ledger, the principal book. All transactions of one account come together in one place.','हर रोजनामचा प्रविष्टि की खतौनी खाता बही, यानी प्रधान पुस्तक, के संबंधित खातों में होती है। एक खाते के सभी लेन-देन एक स्थान पर आ जाते हैं।'],cam:[0,4.2,8.5],tgt:[0,.9,0]},
+  {h:['Summarise: Trial Balance','सारांश: तलपट'],p:['Ledger balances are listed in the Trial Balance. Total of debit balances must equal total of credit balances, which checks arithmetical accuracy.','खाता बही के शेष तलपट में सूचीबद्ध होते हैं। नाम शेषों का योग जमा शेषों के योग के बराबर होना चाहिए, जिससे गणितीय शुद्धता की जाँच होती है।'],cam:[2.5,5.5,11],tgt:[1.5,.9,0]}],
+ quiz:{q:['Which book is called the book of original entry?','किस पुस्तक को प्रारंभिक प्रविष्टि की पुस्तक कहते हैं?'],a:0,o:[['Journal','रोजनामचा'],['Ledger','खाता बही'],['Trial Balance','तलपट'],['Balance Sheet','स्थिति विवरण']]},
+ build(c){
+  const X=[-5.4,-1.8,1.8,5.4],paper=M(0xf6f2e6,{roughness:.8});let stage=0,fly=null,tbH=0;
+  const desk=x=>cyl(1.25,1.35,.5,M(0x1f3d47,{roughness:.45,metalness:.25}),x,FLOOR+.25,0);X.forEach(x=>c.add(desk(x)));
+  const top=FLOOR+.5;
+  const vch=grp(X[0],top,0,box(1,.03,1.35,paper,0,.02,0),box(.7,.012,.08,M(0x39525b),0,.045,-.4),box(.7,.012,.05,M(0x8aa0a8),0,.045,-.15),box(.7,.012,.05,M(0x8aa0a8),0,.045,.05),cyl(.14,.14,.02,M(0xe8705c),.28,.045,.42));
+  const jr=grp(X[1],top,0);[-1,1].forEach(s=>{const h=grp(s*.46,.08,0,box(.94,.07,1.4,M(0x7a3b2e,{roughness:.6}),0,0,0),box(.88,.07,1.32,paper,0,.07,0));h.rotation.z=-s*.13;jr.add(h)});
+  const lg=grp(X[2],top,0,box(1.35,.5,1.75,M(0x2f6b56,{roughness:.55}),0,.25,0),box(1.28,.4,1.78,paper,.03,.25,0));[0xe8705c,0xf0b23e,0x4cc2ad,0x3f88c5].forEach((k,i)=>lg.add(box(.14,.03,.26,M(k),.72,.38-i*.08,-.55+i*.36)));lg.add(box(.7,.02,.3,GOLD(),0,.51,0));
+  const board=box(1.5,.07,1.9,M(0x5c3f2b,{roughness:.7}),0,.75,-.45);board.rotation.x=-1.05;const sheet=box(1.3,.02,1.65,paper,0,.79,-.41);sheet.rotation.x=-1.05;
+  const mkc=(x,m)=>{const k=cyl(.24,.24,1,m,x,.01,.55);k.geometry.translate(0,.5,0);k.scale.y=.001;return k};
+  const dr=mkc(-.35,M(0x3f88c5,{roughness:.3})),cr=mkc(.35,M(0xe8705c,{roughness:.3}));
+  const tb=grp(X[3],top,0,board,sheet,dr,cr);
+  const objs=[vch,jr,lg,tb];
+  const N=[['Source document','स्रोत प्रलेख'],['Journal','रोजनामचा'],['Ledger','खाता बही'],['Trial Balance','तलपट']];
+  const D=[['Written evidence of a transaction: cash memo, invoice, receipt, pay-in slip. A voucher is prepared from it.','लेन-देन का लिखित प्रमाण: नकद पर्ची, बीजक, रसीद, जमा पर्ची। इसी से प्रमाणक तैयार होता है।'],['Book of original entry. Transactions are recorded in order of date, showing accounts to be debited and credited.','प्रारंभिक प्रविष्टि की पुस्तक। लेन-देन तिथि-क्रम में दर्ज होते हैं और नाम व जमा किए जाने वाले खाते दिखाए जाते हैं।'],['Principal book. Holds every account separately; entries are transferred here by posting.','प्रधान पुस्तक। इसमें हर खाता अलग रखा जाता है; प्रविष्टियाँ खतौनी द्वारा यहाँ लाई जाती हैं।'],['A statement of all ledger balances. Debit total = Credit total.','खाता बही के सभी शेषों का विवरण। नाम योग = जमा योग।']];
+  objs.forEach((o,i)=>{c.add(o);c.info(o,N[i],D[i]);c.label(o,N[i],i===3?2.5:1.25)});
+  c.label(dr,['Dr','नाम'],0);c.label(cr,['Cr','जमा'],0);
+  for(let i=0;i<3;i++){const a=at(new THREE.Mesh(new THREE.ConeGeometry(.16,.4,16),M(0xf0b23e,{emissive:0xf0b23e,emissiveIntensity:.5})),(X[i]+X[i+1])/2,FLOOR+.3,0);a.rotation.z=-Math.PI/2;c.add(a)}
+  const tok=sph(.17,M(0xfff3c4,{emissive:0xf0b23e,emissiveIntensity:2.4}),X[0],top+.5,0);tok.castShadow=false;c.add(tok);
+  const A=[['Record in Journal','रोजनामचा में दर्ज करें'],['Post to Ledger','खाता बही में खतौनी करें'],['Prepare Trial Balance','तलपट तैयार करें'],['Take a new transaction','नया लेन-देन लें']];
+  const S=[['Transaction is on the source document','लेन-देन स्रोत प्रलेख पर है'],['Journalised: recorded with debit and credit','रोजनामचा में नाम और जमा सहित दर्ज'],['Posted to ledger accounts','खाता बही के खातों में खतौनी हो गई'],['Trial Balance agrees: Dr total = Cr total','तलपट मिल गया: नाम योग = जमा योग']];
+  return{
+   update(tm,dt){if(fly){fly.t=Math.min(1,fly.t+dt/1.1);const e=ease(fly.t);tok.position.x=THREE.MathUtils.lerp(X[fly.i],X[fly.i+1],e);tok.position.y=top+.5+Math.sin(Math.PI*e)*1.5;
+      if(fly.t>=1){stage=fly.i+1;if(stage===3)tbH=1.3;fly=null;c.refresh()}}else tok.position.y=top+.5+Math.sin(tm*2.5)*.06+(stage===3?1.6:0);
+     const k=Math.min(1,dt*3);dr.scale.y+=(Math.max(.001,tbH)-dr.scale.y)*k;cr.scale.y+=(Math.max(.001,tbH)-cr.scale.y)*k},
+   actions:[{label:()=>A[stage],off:()=>!!fly,run(){if(stage===3){stage=0;tbH=0;tok.position.x=X[0]}else fly={i:stage,t:0}}}],
+   readout:()=>S[stage],
+   reset(){stage=0;fly=null;tbH=0;tok.position.x=X[0]}}}}
+];
+
+/* ================= 4b. ICONS + REUSABLE TEMPLATES (data-driven lessons from data/*.js) ================= */
+const PAL=[0x3f88c5,0xf0b23e,0x4cc2ad,0xe8705c,0x9b7ede,0x7fb069,0xd98cb3,0x5fa8d3];
+const DK=()=>M(0x39525b);
+const ICON={
+ person:c=>{const g=mkPerson(c);g.scale.setScalar(.72);return g},
+ people:c=>{const g=grp();[[-.38,0,.9],[.38,0,.9],[0,.25,1]].forEach((p,i)=>{const q=mkPerson(i===2?c:0xeaf3f4);q.scale.setScalar(.5*p[2]);q.position.set(p[0],0,p[1]);g.add(q)});return g},
+ factory:c=>grp(0,0,0,box(1.1,.7,.8,M(c),0,.35,0),box(1.16,.07,.86,DK(),0,.73,0),cyl(.1,.13,.7,M(0x7c8a90),-.3,1.05,-.15),cyl(.1,.13,.5,M(0x7c8a90),.05,.95,-.15)),
+ shop:()=>{const s=mkShop();s.scale.setScalar(.6);return s},
+ bank:c=>{const g=grp(0,0,0,box(1.3,.12,.9,M(0xe9dfc8),0,.06,0),box(1.3,.12,.9,M(0xe9dfc8),0,.82,0),box(1.1,.64,.5,M(c),0,.44,-.12));[-.48,-.16,.16,.48].forEach(x=>g.add(cyl(.08,.08,.64,M(0xf6f2e6),x,.44,.3,12)));const r=cyl(0,.8,.34,M(0xe9dfc8),0,1.05,0,4);r.rotation.y=Math.PI/4;r.scale.z=.62;g.add(r);return g},
+ doc:c=>{const g=grp(0,.58,0,box(.8,1,.04,M(0xf6f2e6,{roughness:.8}),0,0,0),box(.55,.07,.02,M(c),0,.3,.03),box(.55,.04,.02,M(0x8aa0a8),0,.1,.03),box(.55,.04,.02,M(0x8aa0a8),0,-.05,.03),box(.35,.04,.02,M(0x8aa0a8),-.1,-.2,.03));g.rotation.x=-.25;return g},
+ book:c=>grp(0,0,0,box(.9,.26,1.15,M(c,{roughness:.55}),0,.13,0),box(.84,.2,1.17,M(0xf6f2e6),.03,.13,0),box(.5,.02,.2,GOLD(),0,.27,0)),
+ coin:()=>{const g=grp();for(let i=0;i<5;i++)g.add(cyl(.38,.38,.1,GOLD(),(i%2)*.04,.06+i*.115,0));return g},
+ box:c=>grp(0,0,0,box(.85,.75,.85,M(0xb98a52,{roughness:.8}),0,.38,0),box(.87,.12,.87,M(c),0,.38,0)),
+ gear:c=>{const a=cyl(.48,.48,.2,M(c,{metalness:.7,roughness:.3}),0,.6,0,10),b=cyl(.2,.2,.24,DK(),0,.6,0,20);a.rotation.x=b.rotation.x=Math.PI/2;return grp(0,0,0,a,b)},
+ globe:c=>{const r=at(new THREE.Mesh(new THREE.TorusGeometry(.6,.025,8,48),M(0xf0b23e)),0,.62,0);r.rotation.x=1.25;return grp(0,0,0,sph(.5,M(c,{roughness:.3,metalness:.2}),0,.62,0),r)},
+ truck:c=>{const g=grp(0,0,0,box(.8,.5,.5,M(0xf3f1ea),-.1,.47,0),box(.34,.38,.5,M(c),.5,.41,0));[-.3,.45].forEach(x=>{const w=cyl(.13,.13,.56,M(0x14181a),x,.14,0,16);w.rotation.x=Math.PI/2;g.add(w)});return g},
+ shield:c=>{const s=at(new THREE.Mesh(new THREE.OctahedronGeometry(.6,0),M(c,{metalness:.5,roughness:.3,flatShading:true})),0,.7,0);s.scale.set(.85,1.05,.3);return grp(0,0,0,s)},
+ bulb:()=>grp(0,0,0,sph(.4,M(0xfff3c4,{emissive:0xf0b23e,emissiveIntensity:1.2,roughness:.2}),0,.78,0),cyl(.16,.2,.3,DK(),0,.3,0,16)),
+ flag:c=>grp(0,0,0,cyl(.04,.04,1.3,STEEL(),-.3,.65,0,8),box(.7,.42,.04,M(c),.07,1.06,0),cyl(.2,.24,.08,DK(),-.3,.04,0,16)),
+ chart:c=>grp(0,0,0,box(.26,.45,.26,M(0x4cc2ad),-.34,.23,0),box(.26,.8,.26,M(c),0,.4,0),box(.26,1.15,.26,M(0xf0b23e),.34,.58,0)),
+ scale:c=>grp(0,0,0,cyl(.3,.36,.1,DK(),0,.05,0,20),cyl(.04,.04,1,STEEL(),0,.55,0,8),box(1.1,.05,.08,STEEL(),0,1.05,0),cyl(.26,.2,.06,M(c),-.5,.8,0,20),cyl(.26,.2,.06,M(c),.5,.8,0,20)),
+ target:c=>{const g=grp(0,.65,0);[[.55,0xf6f2e6],[.38,c],[.2,0xf6f2e6],[.08,0xe8705c]].forEach((r,i)=>{const d=cyl(r[0],r[0],.06+i*.02,M(r[1]),0,0,0,32);d.rotation.x=Math.PI/2;g.add(d)});return g},
+ screen:c=>grp(0,0,0,box(1,.66,.06,DK(),0,.75,0),box(.9,.56,.02,M(c,{emissive:c,emissiveIntensity:.35}),0,.75,.04),box(.1,.3,.06,DK(),0,.27,0),box(.5,.05,.3,DK(),0,.1,0)),
+ cube:c=>{const b=box(.7,.7,.7,M(c,{roughness:.3,metalness:.3}),0,.6,0);b.rotation.set(.6,.6,0);return grp(0,0,0,b)}
+};
+function mkNode(c,d,i,x,z,num){const col=PAL[i%PAL.length],ic=(ICON[d[4]]||ICON.cube)(col);ic.position.y+=.34;ic.userData.y0=ic.position.y;
+ const g=grp(x,FLOOR,z,cyl(.85,.95,.3,M(0x1f3d47,{roughness:.4,metalness:.3}),0,.15,0),cyl(.87,.87,.04,M(col,{emissive:col,emissiveIntensity:.5}),0,.31,0),ic);
+ g.userData.ic=ic;c.add(g);c.info(g,[d[0],d[1]],[d[2],d[3]]);c.label(g,num?[`${num}. ${d[0]}`,`${num}. ${d[1]}`]:[d[0],d[1]],2.1);return g}
+const bob=(g,tm,dt)=>g.forEach((n,i)=>{const ic=n.userData.ic;ic.position.y=ic.userData.y0+Math.sin(tm*1.5+i)*.05;if(!n.userData.soft)ic.rotation.y+=dt*.3});
+const link=(c,a,b,col)=>{const m=tube(new THREE.Vector3(a.x,FLOOR+.05,a.z),new THREE.Vector3(b.x,FLOOR+.05,b.z),.035,M(col,{emissive:col,emissiveIntensity:.6}));m.castShadow=false;c.add(m)};
+const soft=(g,s)=>{g.userData.soft=!!s;g.traverse(o=>{if(o.isMesh){o.material.transparent=true;o.material.opacity=s?.26:1;o.castShadow=!s}})};
+const view=(pts,az=0,el=.42,pad=2.2)=>{const c=new THREE.Vector3();pts.forEach(p=>c.add(p));c.multiplyScalar(1/pts.length);c.y=1.2;let r=0;pts.forEach(p=>r=Math.max(r,Math.hypot(p.x-c.x,p.z-c.z)));const dist=(r+pad)*2;
+ return{cam:[c.x+Math.sin(az)*Math.cos(el)*dist,c.y+Math.sin(el)*dist,c.z+Math.cos(az)*Math.cos(el)*dist],tgt:[c.x,c.y,c.z]}};
+const AZ=[-.35,0,.35];
+function focusKit(d,g,pos){const all=pos.map((_,i)=>i),f=i=>{const a=d.s[i][4];return a&&a.length?a:all};
+ return{views:d.s.map((_,i)=>view(f(i).map(j=>pos[j]),AZ[i])),onStep(i){const a=f(i);g.forEach((x,j)=>soft(x,!a.includes(j)))}}}
+const TPL={
+ matrix(c,d){const x=d.x,R=x.rows,C=x.cols,sp=2.7;
+  const cell=d.n.map((_,i)=>{const p=x.pos&&x.pos[i]?x.pos[i]:[Math.floor(i/C.length),i%C.length];return[Math.max(0,Math.min(R.length-1,p[0]|0)),Math.max(0,Math.min(C.length-1,p[1]|0))]});
+  const pos=cell.map(p=>new THREE.Vector3((p[1]-(C.length-1)/2)*sp,0,(p[0]-(R.length-1)/2)*sp));
+  const x0=-C.length/2*sp,x1=C.length/2*sp,z0=-R.length/2*sp,z1=R.length/2*sp,lc=0x3b6572;
+  for(let i=0;i<=R.length;i++)link(c,new THREE.Vector3(x0,0,z0+i*sp),new THREE.Vector3(x1,0,z0+i*sp),lc);
+  for(let j=0;j<=C.length;j++)link(c,new THREE.Vector3(x0+j*sp,0,z0),new THREE.Vector3(x0+j*sp,0,z1),lc);
+  const hd=(pair,px,pz)=>{const o=new THREE.Object3D();o.position.set(px,FLOOR,pz);c.add(o);c.label(o,pair,.2)};
+  C.forEach((p,j)=>hd(p,(j-(C.length-1)/2)*sp,z0-.8));R.forEach((p,i)=>hd(p,x0-1.5,(i-(R.length-1)/2)*sp));
+  const g=d.n.map((n,i)=>mkNode(c,n,i,pos[i].x,pos[i].z)),fk=focusKit(d,g,pos);let mode='',idx=-1,msg=null;
+  const show=()=>{g.forEach((n,i)=>soft(n,mode?!(mode==='r'?cell[i][0]===idx:cell[i][1]===idx):false));
+   const L2=mode==='r'?R:C,names=g.map((_,i)=>i).filter(i=>mode==='r'?cell[i][0]===idx:cell[i][1]===idx).map(i=>d.n[i]);
+   msg=mode?[`${mode==='r'?'Row':'Column'}: ${L2[idx][0]} → ${names.map(n=>n[0]).join(', ')||'none'}`,`${mode==='r'?'पंक्ति':'स्तंभ'}: ${L2[idx][1]} → ${names.map(n=>n[1]).join(', ')||'कोई नहीं'}`]:null};
+  const step=m=>{idx=mode===m?(idx+1)%(m==='r'?R.length:C.length):0;mode=m;show()};
+  const ext=[new THREE.Vector3(x0-1.5,0,z0-1),new THREE.Vector3(x1,0,z1)],views=d.s.map((_,i)=>view((d.s[i][4]&&d.s[i][4].length?d.s[i][4]:pos.map((_,j)=>j)).map(j=>pos[j]).concat(ext),AZ[i],.5,1.6));
+  return{views,onStep(i){mode='';idx=-1;msg=null;fk.onStep(i)},update(tm,dt){bob(g,tm,dt)},
+   actions:[{label:()=>['Next row','अगली पंक्ति'],run(){step('r')}},{label:()=>['Next column','अगला स्तंभ'],run(){step('c')}},{label:()=>['Show all','सब दिखाएँ'],off:()=>!mode,run(){mode='';idx=-1;msg=null;fk.onStep(stepI)}}],
+   readout:()=>msg,reset(){mode='';idx=-1;msg=null}}},
+ flow(c,d){const k=d.n.length,ty=(d.x&&d.x.types)||[],snake=k>5,per=snake?Math.ceil(k/2):k,sp=snake?2.9:3.1;
+  const pos=d.n.map((_,i)=>{if(!snake)return new THREE.Vector3((i-(k-1)/2)*sp,0,0);const row=i<per?0:1,j=row?per-1-(i-per):i;return new THREE.Vector3((j-(per-1)/2)*sp,0,row?1.9:-1.9)});
+  const g=d.n.map((n,i)=>mkNode(c,n,i,pos[i].x,pos[i].z,i+1));
+  g.forEach((n,i)=>{if(ty[i]==='g'){const dm=box(.46,.46,.46,M(0xf0b23e,{emissive:0xf0b23e,emissiveIntensity:.55,roughness:.3}),0,2.05,0);dm.rotation.set(.62,.78,0);dm.castShadow=false;n.add(dm);n.userData.gate=dm}});
+  for(let i=0;i<k-1;i++){link(c,pos[i],pos[i+1],0xf0b23e);const a=pos[i],b=pos[i+1],dir=b.clone().sub(a).normalize(),m=cyl(0,.15,.38,M(0xf0b23e,{emissive:0xf0b23e,emissiveIntensity:.6}),0,0,0,16);
+   m.position.set(a.x+(b.x-a.x)*.62,FLOOR+.1,a.z+(b.z-a.z)*.62);m.quaternion.setFromUnitVectors(UP,dir);m.castShadow=false;c.add(m)}
+  const tok=box(.36,.05,.46,M(0xfff3c4,{emissive:0xf0b23e,emissiveIntensity:1.6}),pos[0].x,FLOOR+2.8,pos[0].z);tok.castShadow=false;c.add(tok);
+  const fk=focusKit(d,g,pos);let s=0,u=0,st='idle',msg=null;const isG=i=>ty[i]==='g';
+  const place=()=>{const a=pos[s],b=pos[Math.min(k-1,s+1)],e=st==='moving'?ease(Math.min(1,u)):0;tok.position.set(a.x+(b.x-a.x)*e,FLOOR+2.8+Math.sin(Math.PI*e)*.5,a.z+(b.z-a.z)*e);tok.rotation.y+=.03};
+  const say=()=>{msg=st==='wait'?[`Gate at ${s+1}: ${d.n[s][0]}. Approve or return?`,`द्वार ${s+1}: ${d.n[s][1]}। स्वीकृत करें या लौटाएँ?`]:st==='done'?['Process complete. The document has cleared every stage.','प्रक्रिया पूर्ण। दस्तावेज़ सभी चरण पार कर गया।']:st==='moving'?[`Now at ${s+1}: ${d.n[s][0]}`,`अभी ${s+1}: ${d.n[s][1]}`]:st==='returned'?[`Returned for correction at stage ${s+1}. Start again.`,`सुधार हेतु चरण ${s+1} पर लौटा। फिर शुरू करें।`]:null};
+  return{...fk,update(tm,dt){bob(g,tm,dt);g.forEach(n=>{if(n.userData.gate){n.userData.gate.rotation.y+=dt;n.userData.gate.position.y=2.05+Math.sin(tm*2)*.06}});
+    if(st==='moving'){u+=dt*.9;if(u>=1){u=0;s++;if(s>=k-1){st=isG(s)?'wait':'done'}else if(isG(s))st='wait';else st='moving';say();c.refresh()}}place()},
+   actions:[{label:()=>st==='idle'||st==='done'||st==='returned'?(st==='done'?['Run again','फिर चलाएँ']:['Start the process','प्रक्रिया शुरू करें']):['Running…','चल रहा है…'],off:()=>st==='moving'||st==='wait',run(){if(st==='done'){s=0}st='moving';u=0;if(s>=k-1)s=0;say()}},
+    {label:()=>['Approve ✓','स्वीकृत ✓'],off:()=>st!=='wait',run(){if(s>=k-1){st='done'}else{st='moving';u=0}say()}},
+    {label:()=>['Return for correction ✗','सुधार हेतु लौटाएँ ✗'],off:()=>st!=='wait',run(){s=Math.max(0,s-1);st='returned';u=0;say()}}],
+   readout:()=>msg,reset(){s=0;u=0;st='idle';msg=null}}},
+
+ ring(c,d){const k=d.n.length-1,R=Math.max(3.1,k*.78),pos=d.n.map((_,i)=>{if(!i)return new THREE.Vector3();const a=Math.PI*.75-(i-1)/k*Math.PI*2;return new THREE.Vector3(Math.cos(a)*R,0,-Math.sin(a)*R)});
+  const g=d.n.map((n,i)=>mkNode(c,n,i,pos[i].x,pos[i].z));
+  const fk=focusKit(d,g,pos);let r=1,rt=1;
+  return{...fk,update(tm,dt){bob(g,tm,dt);r+=(rt-r)*Math.min(1,dt*3);g.forEach((n,i)=>{if(i)n.position.set(pos[i].x*r,FLOOR,pos[i].z*r)})},
+   actions:[{label:()=>['Bring together','एक साथ लाएँ'],off:()=>rt<1,run(){rt=.5;c.after(2.2,()=>{rt=1;c.refresh()})}}],readout:()=>null,reset(){rt=1}}},
+ chain(c,d){const k=d.n.length,snake=k>5,per=snake?Math.ceil(k/2):k,sp=snake?2.9:3;
+  const pos=d.n.map((_,i)=>{if(!snake)return new THREE.Vector3((i-(k-1)/2)*sp,0,0);const row=i<per?0:1,j=row?per-1-(i-per):i;return new THREE.Vector3((j-(per-1)/2)*sp,0,row?1.9:-1.9)});
+  const g=d.n.map((n,i)=>mkNode(c,n,i,pos[i].x,pos[i].z,i+1));
+  for(let i=0;i<k-1;i++)link(c,pos[i],pos[i+1],0xf0b23e);
+  const loop=!!(d.x&&d.x.loop);if(loop)link(c,pos[k-1],pos[0],0x4cc2ad);
+  const tok=sph(.17,M(0xfff3c4,{emissive:0xf0b23e,emissiveIntensity:2.4}),pos[0].x,FLOOR+2.8,pos[0].z);tok.castShadow=false;c.add(tok);
+  const fk=focusKit(d,g,pos);let u=0,play=true,cur=0;
+  return{...fk,update(tm,dt){bob(g,tm,dt);if(play)u+=dt*.4;const n=loop?k:k-.2,q=u%n,i=Math.min(Math.floor(q),k-1),last=i===k-1&&!loop,e=last?0:ease(Math.min(1,(q-i)*1.7)),a=pos[i],b=pos[(i+1)%k];
+    tok.position.set(a.x+(b.x-a.x)*e,FLOOR+2.8+Math.sin(Math.PI*e)*.5,a.z+(b.z-a.z)*e);const now=e>.5?(i+1)%k:i;if(now!==cur){cur=now;c.refresh()}},
+   actions:[{label:()=>play?['Pause the flow','प्रवाह रोकें']:['Play the flow','प्रवाह चलाएँ'],run(){play=!play}}],
+   readout:()=>[`Now at ${cur+1}: ${d.n[cur][0]}`,`अभी ${cur+1}: ${d.n[cur][1]}`],reset(){u=0;play=true}}},
+ pyramid(c,d){const k=d.n.length,w=3.1/k,h=k>4?.8:1,g=d.n.map((n,i)=>{const rb=3.5-i*w,rt=i===k-1?.14:rb-w,col=PAL[(i*2+3)%PAL.length];
+   const m=cyl(rt,rb,h-.04,M(col,{roughness:.4,emissive:col,emissiveIntensity:0}),0,FLOOR+h/2+i*h,0,4);m.rotation.y=Math.PI/4;c.add(m);c.info(m,[n[0],n[1]],[n[2],n[3]]);c.label(m,[n[0],n[1]],0);return m});
+  const pts=[new THREE.Vector3(-3,0,0),new THREE.Vector3(3,0,0),new THREE.Vector3(0,0,2)];let hl=[];
+  return{views:d.s.map((_,i)=>{const v=view(pts,AZ[i],.3,1.6);v.tgt[1]=k*h/2+.2;v.cam[1]+=k*h/2-1;return v}),
+   onStep(i){hl=d.s[i][4]||[];g.forEach((m,j)=>soft(m,hl.length&&!hl.includes(j)))},
+   update(tm){g.forEach((m,j)=>{m.material.emissiveIntensity=hl.includes(j)?.22+.14*Math.sin(tm*3.5):0})},actions:[],
+   readout:()=>hl.length?[hl.map(j=>d.n[j][0]).join(' + '),hl.map(j=>d.n[j][1]).join(' + ')]:null,reset(){}}},
+ tree(c,d){const p=d.x.p,kids=d.n.map(()=>[]);p.forEach((q,i)=>{if(q>=0)kids[q].push(i)});
+  const pos=d.n.map(()=>new THREE.Vector3());let leaf=0,md=0;
+  const walk=(i,dd)=>{md=Math.max(md,dd);if(!kids[i].length)pos[i].x=leaf++*2.5;else{kids[i].forEach(j=>walk(j,dd+1));pos[i].x=kids[i].reduce((s,j)=>s+pos[j].x,0)/kids[i].length}pos[i].z=dd*3.3};
+  walk(p.indexOf(-1),0);const cx=(leaf-1)*2.5/2,cz=md*3.3/2;pos.forEach(v=>{v.x-=cx;v.z-=cz});
+  const g=d.n.map((n,i)=>mkNode(c,n,i,pos[i].x,pos[i].z));p.forEach((q,i)=>{if(q>=0)link(c,pos[q],pos[i],PAL[q%PAL.length])});
+  const fk=focusKit(d,g,pos);
+  return{...fk,update(tm,dt){bob(g,tm,dt)},actions:[],readout:()=>null,reset(){}}},
+ bars(c,d){const x=d.x,k=d.n.length,sets=[x.v].concat(x.v2?[x.v2]:[]),mx=Math.max(...sets.flat()),Hh=v=>Math.max(.02,v/mx*4.2),fm=v=>x.f==='inr'?inr(v):x.f==='pct'?v+'%':x.f==='rs'?'₹'+v.toFixed(2):String(v);let si=0;
+  const bars=d.n.map((n,i)=>{const col=PAL[i%PAL.length],m=box(1.15,1,1.15,M(col,{roughness:.35}),(i-(k-1)/2)*2.1,FLOOR+.06,0);m.geometry.translate(0,.5,0);m.scale.y=Hh(x.v[i]);
+   c.add(m);c.info(m,[n[0],n[1]],[n[2],n[3]]);c.label(m,()=>[`${n[0]}: ${fm(sets[si][i])}`,`${n[1]}: ${fm(sets[si][i])}`],()=>m.scale.y+.45);return m});
+  c.add(box(k*2.1+.6,.06,1.9,M(0x1f3d47,{metalness:.3,roughness:.4}),0,FLOOR+.03,0));
+  const w=k*1.15,pts=[new THREE.Vector3(-w,0,0),new THREE.Vector3(w,0,0)];let hl=[];
+  return{views:d.s.map((_,i)=>{const v=view(pts,AZ[i],.28,1.2);v.tgt[1]=2;v.cam[1]+=.8;return v}),
+   onStep(i){hl=d.s[i][4]||[];bars.forEach((m,j)=>soft(m,hl.length&&!hl.includes(j)))},
+   update(_,dt){bars.forEach((m,i)=>{m.scale.y+=(Hh(sets[si][i])-m.scale.y)*Math.min(1,dt*4)})},
+   actions:x.v2?[{label:()=>[`Show ${x.sets[1-si][0]}`,`${x.sets[1-si][1]} दिखाएँ`],run(){si=1-si}}]:[],
+   readout:()=>x.sets?x.sets[si]:null,reset(){si=0}}},
+ scale(c,d){const x=d.x,steel=STEEL(),k=d.n.length,sum=s=>d.n.reduce((a,_,i)=>a+(x.side[i]===s?x.v[i]:0),0),tot=Math.max(sum(0),sum(1));let placed=0;
+  c.add(cyl(1.3,1.55,.34,M(0x5c3f2b,{roughness:.7}),0,FLOOR+.17,0));c.add(cyl(.11,.16,3.5,steel,0,2,0));
+  const beam=grp(0,3.8,0,box(5.8,.12,.2,steel,0,0,0),sph(.2,GOLD(),0,0,0));c.add(beam);
+  const pans=[-2.7,2.7].map(px=>{const p=grp(px,0,0,cyl(.016,.016,1.5,steel,0,-.75,0,8),cyl(1.15,.95,.12,steel,0,-1.56,0));beam.add(p);return p});
+  const off=[0,0],blocks=d.n.map((n,i)=>{const s=x.side[i],h=Math.max(.2,x.v[i]/tot*2.3),m=box(1,h,1,M(PAL[i%PAL.length],{roughness:.35}),0,-1.5+off[s]+h/2,0);off[s]+=h+.02;m.visible=false;pans[s].add(m);
+    c.info(m,[n[0],n[1]],[n[2],n[3]]);c.label(m,[`${n[0]} ${inr(x.v[i])}`,`${n[1]} ${inr(x.v[i])}`],0);return m});
+  c.label(pans[0],x.names[0],-2.15);c.label(pans[1],x.names[1],-2.15);
+  const cur=s=>d.n.reduce((a,_,i)=>a+(i<placed&&x.side[i]===s?x.v[i]:0),0),pts=[new THREE.Vector3(-3.4,0,0),new THREE.Vector3(3.4,0,0)];
+  const show=()=>blocks.forEach((m,i)=>{m.visible=i<placed});
+  return{views:d.s.map((_,i)=>{const v=view(pts,AZ[i],.2,1.4);v.tgt[1]=2.9;v.cam[1]+=1.7;return v}),
+   onStep(i){if(i===2){placed=k;show()}},
+   update(_,dt){const tg=THREE.MathUtils.clamp((cur(0)-cur(1))/tot*.5,-.24,.24);beam.rotation.z+=(tg-beam.rotation.z)*Math.min(1,dt*4);pans[0].rotation.z=pans[1].rotation.z=-beam.rotation.z},
+   actions:[{label:()=>placed<k?[`Add: ${d.n[placed][0]}`,`रखें: ${d.n[placed][1]}`]:['Both sides agree','दोनों पक्ष बराबर'],off:()=>placed>=k,run(){placed++;show()}},{label:()=>['Clear the scale','तराज़ू खाली करें'],run(){placed=0;show()}}],
+   readout:()=>[`${x.names[0][0]}: ${inr(cur(0))}\n${x.names[1][0]}: ${inr(cur(1))}`,`${x.names[0][1]}: ${inr(cur(0))}\n${x.names[1][1]}: ${inr(cur(1))}`],reset(){placed=0;show()}}},
+ split(c,d){const x=d.x,gcd=(a,b)=>b?gcd(b,a%b):a,fr=(r,i)=>{const s=r.reduce((a,b)=>a+b,0),g=gcd(r[i],s)||1;return r[i]?`${r[i]/g}/${s/g}`:'0'};
+  const sh=r=>{const s=r.reduce((a,b)=>a+b,0);return r.map(v=>v/s)};let st=0,cur=sh(x.r[0]);
+  const segs=d.n.map((n,i)=>{const m=at(new THREE.Mesh(new THREE.BufferGeometry(),M(PAL[i%PAL.length],{roughness:.35,metalness:.15})),0,FLOOR+.1,0),mk=new THREE.Object3D();c.add(m);c.add(mk);m.userData.mk=mk;
+    c.info(m,[n[0],n[1]],[n[2],n[3]]);c.label(mk,()=>[`${n[0]}  ${fr(x.r[st],i)}`,`${n[1]}  ${fr(x.r[st],i)}`],0);return m});
+  const draw=()=>{let a=0;segs.forEach((m,i)=>{const len=cur[i]*Math.PI*2,mid=a+len/2,vis=cur[i]>.004,hh=.9+i*.14;m.visible=m.userData.mk.visible=vis;
+    if(vis){m.geometry.dispose();m.geometry=new THREE.CylinderGeometry(2.7,2.7,hh,64,1,false,a,len);m.geometry.translate(0,hh/2,0);m.position.x=Math.sin(mid)*.09;m.position.z=Math.cos(mid)*.09;m.userData.mk.position.set(Math.sin(mid)*1.7,FLOOR+1.9,Math.cos(mid)*1.7)}a+=len})};draw();
+  const pts=[new THREE.Vector3(-3,0,0),new THREE.Vector3(3,0,0),new THREE.Vector3(0,0,3)];
+  return{views:d.s.map((_,i)=>view(pts,AZ[i],.75,1.2)),onStep(i){st=i},
+   update(_,dt){const tg=sh(x.r[st]);let ch=false;cur=cur.map((v,i)=>{const n=v+(tg[i]-v)*Math.min(1,dt*3.5);if(Math.abs(n-v)>1e-5)ch=true;return n});if(ch)draw()},
+   actions:[],readout:()=>x.cap[st],reset(){st=0}}}
+};
+/* ---- registry: courses -> parts -> chapters -> lessons ---- */
+const XR=window.XR||{courses:[]};
+XR.courses.push({id:'etp12',subj:'Entrepreneurship',cls:'XII',parts:[{t:['Bonus model','अतिरिक्त मॉडल'],ch:[{no:1,t:['Business Arithmetic','व्यावसायिक अंकगणित'],L:[]}]}]});
+const TAB={bst11:'BST XI',bst12:'BST XII',acc11:'ACC XI',acc12:'ACC XII',etp12:'ETP XII'};
+const HAND={'accounting-equation':['acc11',3],'journal-ledger-trial-balance':['acc11',3],'maslow-need-hierarchy':['bst12',7],'marketing-mix':['bst12',11],'channels-of-distribution':['bst12',11],'break-even-analysis':['etp12',1]};
+const ALL=[],seen=new Set(store.get('seen',[]));let curCo='bst11';
+const norm=s=>s.toLowerCase().replace(/[^a-z0-9]+/g,' ');
+XR.courses.forEach(co=>co.parts.forEach(pt=>pt.ch.forEach(ch=>{ch.lessons=[];const chap=[`${ch.no}. ${ch.t[0]}`,`${ch.no}. ${ch.t[1]}`];
+ (ch.L||[]).forEach(d=>ch.lessons.push({id:d.id,gen:true,nodes:d.n,subj:co.subj,cls:co.cls,chap,topic:d.t,sub:'',keys:norm(d.t[0]+' '+d.n.map(n=>n[0]).join(' ')+' '+ch.t[0]),
+   steps:d.s.map(s=>({h:[s[0],s[1]],p:[s[2],s[3]]})),quiz:d.q?{q:[d.q[0],d.q[1]],a:d.q[2],o:d.q.slice(3)}:null,build:c=>TPL[d.tpl](c,d)}));
+ LIB.forEach(h=>{const m=HAND[h.id];if(m&&m[0]===co.id&&m[1]===ch.no){h.subj=co.subj;h.cls=co.cls;h.chap=chap;ch.lessons.push(h)}});
+ ch.lessons.forEach(l=>{l.co=co;l.ch=ch;l.ix=ALL.length;l.find=(l.topic[0]+' '+l.topic[1]+' '+ch.t[0]+' '+ch.t[1]).toLowerCase();ALL.push(l)})})));
+const nextL=()=>L&&L.ix!=null?ALL[L.ix+1]:null;
+/* ---- data lesson (Studio / standalone export): same shape as data/*.js lessons ---- */
+const pr=(a,i)=>Array.isArray(a)?String(a[i]??a[0]??''):String(a??'');
+function dataLesson(d){
+ if(!d||!TPL[d.tpl])throw new Error('Unknown template');
+ const n=(d.n||[]).filter(x=>x&&x[0]).map(x=>[pr(x,0),pr(x,1)||pr(x,0),pr(x,2),pr(x,3)||pr(x,2),ICON[x[4]]?x[4]:'cube']);
+ if(n.length<3||n.length>12)throw new Error('Use 3 to 12 nodes');
+ const s=(d.s||[]).slice(0,3);while(s.length<3)s.push(['Step','चरण','','',[]]);
+ const S=s.map(x=>[pr(x,0),pr(x,1)||pr(x,0),pr(x,2),pr(x,3)||pr(x,2),(Array.isArray(x[4])?x[4]:[]).filter(i=>Number.isInteger(i)&&i>=0&&i<n.length)]);
+ const x=Object.assign({},d.x||{});
+ if(d.tpl==='tree'){const flat=n.map((_,i)=>i?0:-1);let p=Array.isArray(x.p)&&x.p.length===n.length?x.p.slice():flat;const ok=p.filter(v=>v===-1).length===1&&p.every((v,i)=>v===-1||(Number.isInteger(v)&&v>=0&&v<n.length&&v!==i))&&p.every((v,i)=>{let k=i,g=0;while(p[k]!==-1&&g++<20)k=p[k];return p[k]===-1});x.p=ok?p:flat}
+ const q=d.q&&d.q.length>=6?d.q:null;
+ const P2=a=>[pr(a,0),pr(a,1)||pr(a,0)];
+ if(d.tpl==='matrix'){const rr=(x.rows||[]).slice(0,5).map(P2).filter(a=>a[0]),cc=(x.cols||[]).slice(0,5).map(P2).filter(a=>a[0]);if(!rr.length||!cc.length)throw new Error('Matrix needs rows and columns');
+  x.rows=rr;x.cols=cc;x.pos=n.map((_,i)=>{const p=x.pos&&x.pos[i];return p&&Number.isInteger(p[0])&&Number.isInteger(p[1])?[clamp(p[0],0,rr.length-1),clamp(p[1],0,cc.length-1)]:[Math.floor(i/cc.length)%rr.length,i%cc.length]})}
+ if(d.tpl==='flow')x.types=n.map((_,i)=>(x.types&&x.types[i])==='g'?'g':'s');
+ const cleanCase=(c,nn)=>{if(!c||!Array.isArray(c.d)||!c.story)return null;const d2=c.d.slice(0,3).map(q=>({q:P2(q.q),o:(q.o||[]).slice(0,3).map(o=>({t:P2(o.t),v:['good','warn','bad'].includes(o.v)?o.v:'bad',n:(Array.isArray(o.n)?o.n:[o.n]).filter(i=>Number.isInteger(i)&&i>=0&&i<nn),f:P2(o.f)}))})).filter(q=>q.o.length===3&&q.q[0]);return d2.length?{t:P2(c.t||d.t),story:P2(c.story),d:d2,c:(c.c||[]).slice(0,6).map(P2)}:null};
+ const dd={tpl:d.tpl,n,s:S,x};
+ return{id:d.id||'studio-lesson',gen:true,custom:true,subj:SUBJ[d.subj]?d.subj:'Other',cls:d.cls||'',chap:Array.isArray(d.chap)?d.chap:[d.chap||'',d.chap||''],
+  nodes:n,case:cleanCase(d.case,n.length),auditStamp:d.audit||null,topic:[pr(d.t,0),pr(d.t,1)||pr(d.t,0)],sub:'',keys:'',steps:S.map(v=>({h:[v[0],v[1]],p:[v[2],v[3]]})),
+  quiz:q?{q:[pr(q,0),pr(q,1)],a:q[2],o:q.slice(3).map(o=>[pr(o,0),pr(o,1)||pr(o,0)])}:null,build:c=>TPL[d.tpl](c,dd)}}
+
+/* ---- generic 3-step concept model for any custom subtopic ---- */
+function customLesson(cfg){
+ const s=cfg.sub||'Concept',dflt=[
+  [`What does “${s}” mean? State it in one line, then name its key terms.`,`“${s}” का क्या अर्थ है? एक पंक्ति में बताएँ, फिर इसके मुख्य शब्द बताएँ।`],
+  [`Give one real example of “${s}” from a business near you.`,`अपने आस-पास के किसी व्यवसाय से “${s}” का एक वास्तविक उदाहरण दें।`],
+  [`Where is “${s}” used in decisions or in the board exam? Solve one question.`,`निर्णयों में या बोर्ड परीक्षा में “${s}” का उपयोग कहाँ होता है? एक प्रश्न हल करें।`]];
+ const H=[['Meaning','अर्थ'],['Example','उदाहरण'],['Application','अनुप्रयोग']],note=i=>cfg.notes&&cfg.notes[i]?cfg.notes[i]:dflt[i];
+ const pos=[[-3.4,0,.8],[0,0,-2.6],[3.4,0,.8]],cams=[[-5.5,4,7.5],[0,4.5,6.5],[5.5,4,7.5]];
+ return{id:'custom-lesson',custom:true,subj:cfg.subject||'Other',cls:'',keys:'',chap:cfg.chapter||'',topic:cfg.topic||s,sub:s,
+  steps:H.map((h,i)=>({h,p:note(i),cam:cams[i],tgt:[pos[i][0]*.6,1.6,pos[i][2]*.5]})),quiz:null,
+  build(c){
+   const core=sph(.95,M(0xf0b23e,{metalness:.6,roughness:.15,emissive:0xf0b23e,emissiveIntensity:.25}),0,2.3,0);
+   const ring=at(new THREE.Mesh(new THREE.TorusGeometry(1.5,.03,8,96),M(0x4cc2ad,{emissive:0x4cc2ad,emissiveIntensity:.8})),0,2.3,0);ring.rotation.x=1.2;
+   c.add(cyl(.9,1.1,.5,M(0x1f3d47,{metalness:.3,roughness:.4}),0,FLOOR+.25,0));c.add(core);c.add(ring);
+   c.info(core,s,[[cfg.topic,cfg.chapter].filter(Boolean).join(' · ')||s,[cfg.topic,cfg.chapter].filter(Boolean).join(' · ')||s]);c.label(core,s,1.35);
+   const geo=[new THREE.IcosahedronGeometry(.6,0),new THREE.OctahedronGeometry(.68,0),new THREE.TorusKnotGeometry(.4,.14,90,14)],col=[0x3f88c5,0x4cc2ad,0xe8705c];
+   const nodes=geo.map((g,i)=>{const m=at(new THREE.Mesh(g,M(col[i],{roughness:.25,metalness:.35,flatShading:i<2})),0,1.7,0);const n=grp(pos[i][0],FLOOR,pos[i][2],cyl(.8,.9,.3,M(0x1f3d47,{metalness:.3,roughness:.4}),0,.15,0),m);
+     c.add(n);c.add(tube(new THREE.Vector3(pos[i][0],2,pos[i][2]),new THREE.Vector3(0,2.3,0),.02,M(col[i],{emissive:col[i],emissiveIntensity:.6,transparent:true,opacity:.6})));
+     c.info(n,H[i],note(i));c.label(n,[`${i+1}. ${H[i][0]}`,`${i+1}. ${H[i][1]}`],2.75);n.userData.m=m;return n});
+   let act=0;
+   return{update(tm,dt){core.position.y=2.3+Math.sin(tm*1.4)*.1;ring.rotation.z+=dt*.5;nodes.forEach((n,i)=>{const m=n.userData.m;m.rotation.y+=dt*(i===act?1.4:.4);m.position.y=1.7+Math.sin(tm*1.8+i*2)*.1;const k=i===act?1.25:1;m.scale.lerp(new THREE.Vector3(k,k,k),Math.min(1,dt*4))})},
+    onStep(i){act=i},actions:[],readout:()=>null,reset(){act=0}}}};
+}
+
+/* ================= 5. ENGINE ================= */
+let L=null,H=null,root=null,stepI=0,labels=[],timers=[],flashes=[],clock=new THREE.Clock(),camAnim=null,fit=1;
+const lblBox=$('#labels');const lt=l=>{l.el.textContent=t(typeof l.pair==='function'?l.pair():l.pair)};
+const ctx={
+ add:o=>{root.add(o);return o},
+ info:(o,tt,d)=>{o.userData.info={t:tt,d};return o},
+ label:(o,pair,dy=0)=>{const el=document.createElement('div');el.className='lbl';lblBox.appendChild(el);const l={o,pair,dy,el};labels.push(l);if(L)lt(l)},
+ after:(s,fn)=>timers.push({t:s,fn,owner:L}),
+ refresh:()=>renderHud()
+};
+function unload(){if(root){scene.remove(root);root.traverse(o=>{if(o.isMesh){o.geometry.dispose();(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.dispose())}})}
+ lblBox.innerHTML='';labels=[];timers=[];flashes=[];$('#tip').classList.remove('on')}
+function load(lesson,quiet){if(CS.on){CS.on=false;CS.fx.clear();$('#casep').hidden=true;$('#console').hidden=false}unload();L=lesson;root=new THREE.Group();scene.add(root);H=lesson.build(ctx);stepI=0;
+ try{if(!quiet&&location.hash.slice(1)!==lesson.id)history.replaceState(null,'','#'+lesson.id)}catch(e){try{location.hash=lesson.id}catch(_){}}
+ store.set('last',lesson.id);seen.add(lesson.id);store.set('seen',[...seen]);if(lesson.co)curCo=lesson.co.id;renderAll();goStep(0,true);}
+function goStep(i,instant){stepI=Math.max(0,Math.min(2,i));const s=(H.views&&H.views[stepI])||L.steps[stepI];H.onStep&&H.onStep(stepI);
+ const tg=new THREE.Vector3(...s.tgt),p=new THREE.Vector3(...s.cam).sub(tg).multiplyScalar(H.views?1+(fit-1)*.6:fit).add(tg);
+ if(instant||matchMedia('(prefers-reduced-motion:reduce)').matches){camera.position.copy(p);controls.target.copy(tg);camAnim=null}
+ else camAnim={p0:camera.position.clone(),p1:p,t0:controls.target.clone(),t1:tg,t:0};
+ $('#tip').classList.remove('on');renderHud();if(location.search!=='?selftest')tel(r=>{r.steps[stepI]++})}
+function reset(){H.reset&&H.reset();goStep(0)}
+
+/* ---- rendering of DOM from state ---- */
+function renderAll(){
+ document.documentElement.lang=lang==='hi'?'hi':'en';
+ document.querySelectorAll('[data-k]').forEach(e=>e.textContent=t(UI[e.dataset.k]));
+ document.querySelectorAll('.seg button[data-lang]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.lang===lang));
+ $('#hTitle').textContent=t(L.topic);
+ const sub=SUBJ[L.subj]||SUBJ.Other;
+ $('#hCrumb').textContent=[t(sub),L.cls&&`${t(UI.cls)} ${L.cls}`,t(L.chap),L.gen?'':t(L.sub)].filter(Boolean).join(' · ');
+ const b=$('#hBrand');b.textContent='';b.append(t(UI.curated)+': ');const n=document.createElement('b');n.textContent=brand.teacher||'Teacher';b.append(n);if(brand.school)b.append(' | '+brand.school);
+ labels.forEach(lt);
+ renderNav();
+ renderBadge();$('#bCase').hidden=!caseOf(L);$('#bQuiz').style.display=L.quiz&&!caseOf(L)?'':'none';if(CS.on)renderCase();
+ if(tipCur)showTip(tipCur);
+ renderHud();layout();
+}
+function lessonBtn(x,chip){const c=document.createElement('button');c.type='button';c.className='card sm';c.setAttribute('aria-current',x===L);
+ const a=document.createElement('span');a.textContent=(chip?`${chip} · `:'')+t(x.topic);const k=document.createElement('span');k.className='tick';k.textContent=(caseOf(x)?'◆ HOTS ':'')+(seen.has(x.id)?'✓':'');c.append(a,k);
+ c.onclick=()=>{load(x);drawer(false)};return c}
+function renderNav(){
+ const tabs=$('#tabs');tabs.innerHTML='';XR.courses.forEach(co=>{const b=document.createElement('button');b.type='button';b.textContent=TAB[co.id]||co.id;b.setAttribute('aria-pressed',co.id===curCo);b.onclick=()=>{curCo=co.id;$('#fFind').value='';renderNav()};tabs.appendChild(b)});
+ const f=$('#fFind');f.placeholder=t(UI.find);f.setAttribute('aria-label',t(UI.find));const q=f.value.trim().toLowerCase(),cards=$('#cards');cards.innerHTML='';
+ if(q){const hit=ALL.filter(x=>x.find.includes(q));$('#coMeta').textContent=`${hit.length} ${t(UI.models)}`;if(!hit.length){const p=document.createElement('p');p.className='note';p.textContent=t(UI.none);cards.appendChild(p)}hit.forEach(x=>cards.appendChild(lessonBtn(x,TAB[x.co.id])));return}
+ const co=XR.courses.find(c=>c.id===curCo)||XR.courses[0];let nc=0,nl=0;
+ co.parts.forEach(pt=>{const h=document.createElement('div');h.className='part';h.textContent=t(pt.t);cards.appendChild(h);
+  pt.ch.forEach(ch=>{nc++;nl+=ch.lessons.length;const d=document.createElement('details');d.className='chp';d.open=!!(L&&L.ch===ch);const sm=document.createElement('summary');sm.textContent=`${ch.no}. ${t(ch.t)}`;const box=document.createElement('div');
+   ch.lessons.forEach(x=>box.appendChild(lessonBtn(x)));d.append(sm,box);cards.appendChild(d)})});
+ $('#coMeta').textContent=`${t(SUBJ[co.subj])} · ${t(UI.cls)} ${co.cls} · ${t(UI.session)} · ${nc} ${t(UI.chapters)} · ${nl} ${t(UI.models)}`;
+}
+function renderHud(){
+ if(!L)return;const s=L.steps[stepI];
+ $('#sTag').textContent=`${t(UI.step)} ${stepI+1} / 3`;$('#sH').textContent=t(s.h);$('#sP').textContent=tl(s.p)+(stepI===0?'\n'+t(UI.hint):'');
+ const r=H.readout&&H.readout();$('#readout').textContent=r?tl(r):'';
+ const a=$('#acts');a.innerHTML='';(H.actions||[]).forEach(x=>{const b=document.createElement('button');b.type='button';b.className='btn';b.textContent=t(x.label());
+  if(x.off&&x.off())b.disabled=true;if(x.on&&x.on()){b.style.background='var(--teal)';b.style.color='#06231e'}
+  b.onclick=()=>{x.run();renderHud()};a.appendChild(b)});
+ const d=$('#dots');d.innerHTML='';for(let i=0;i<3;i++){const b=document.createElement('button');b.type='button';b.textContent=i+1;b.setAttribute('aria-label',`${t(UI.step)} ${i+1}`);if(i===stepI)b.setAttribute('aria-current','step');b.onclick=()=>goStep(i);d.appendChild(b)}
+ labels.forEach(lt);const nx=nextL(),last=stepI===2;$('#bPrev').disabled=stepI===0;$('#bNext').disabled=last&&!nx;$('#bNext span').textContent=t(last&&nx?UI.nextLesson:UI.next);
+ requestAnimationFrame(layout);
+}
+let tipCur=null;
+function showTip(info){tipCur=info;$('#tipT').textContent=t(info.t);$('#tipD').textContent=tl(info.d);$('#tip').classList.add('on')}
+function toast(msg){const e=$('#toast');e.textContent=msg;e.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('on'),2600)}
+
+/* ---- layout: keep the model centred in the free area between header and console ---- */
+function layout(){
+ const W=innerWidth,Hh=innerHeight;if(!W||!Hh)return;
+ renderer.setSize(W,Hh,false);
+ const top=$('header').getBoundingClientRect().bottom,bot=($('#casep').hidden?$('#console'):$('#casep')).getBoundingClientRect().top,free=Math.max(120,bot-top);
+ camera.aspect=W/Hh;camera.setViewOffset(W,Hh,0,Math.round(Hh/2-(top+bot)/2),W,Hh);camera.updateProjectionMatrix();
+ const nf=THREE.MathUtils.clamp(Math.max(Hh/free*.92,1.55*Hh/W),1,3.4);
+ if(Math.abs(nf-fit)>.03&&L){const k=nf/fit;fit=nf;if(camAnim){camAnim.p1.sub(camAnim.t1).multiplyScalar(k).add(camAnim.t1)}else{camera.position.sub(controls.target).multiplyScalar(k).add(controls.target)}}
+}
+addEventListener('resize',layout);new ResizeObserver(layout).observe($('#console'));new ResizeObserver(layout).observe($('#casep'));
+
+/* ---- picking ---- */
+const ray=new THREE.Raycaster(),ptr=new THREE.Vector2();let down=null;
+canvas.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY,t:performance.now()}});
+canvas.addEventListener('pointerup',e=>{if(!down)return;const moved=Math.hypot(e.clientX-down.x,e.clientY-down.y);const d=down;down=null;if(moved>8||performance.now()-d.t>600||!root)return;
+ ptr.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);ray.setFromCamera(ptr,camera);
+ for(const h of ray.intersectObjects(root.children,true)){let o=h.object,dim=false;for(let p=o;p;p=p.parent)if(p.userData.dim)dim=true;if(dim||!h.object.visible)continue;
+  while(o&&!o.userData.info)o=o.parent;if(o){showTip(o.userData.info);flash(o);return}}
+ $('#tip').classList.remove('on');tipCur=null});
+function flash(o){o.traverse(m=>{if(m.isMesh&&m.material.emissive&&!flashes.some(f=>f.m===m.material))flashes.push({m:m.material,c:m.material.emissive.getHex(),i:m.material.emissiveIntensity,t:0})})}
+controls.addEventListener('start',()=>{camAnim=null});
+
+/* ---- loop ---- */
+const v=new THREE.Vector3();
+function frame(){requestAnimationFrame(frame);const dt=Math.min(clock.getDelta(),.05),tm=clock.elapsedTime;
+ for(let i=timers.length-1;i>=0;i--){const x=timers[i];x.t-=dt;if(x.t<=0){timers.splice(i,1);if(x.owner===L)x.fn()}}
+ if(camAnim){camAnim.t=Math.min(1,camAnim.t+dt/1.1);const e=ease(camAnim.t);camera.position.lerpVectors(camAnim.p0,camAnim.p1,e);controls.target.lerpVectors(camAnim.t0,camAnim.t1,e);if(camAnim.t>=1)camAnim=null}
+ H&&H.update&&H.update(tm,dt);if(CS.on)fxTick(dt,tm);
+ for(let i=flashes.length-1;i>=0;i--){const f=flashes[i];f.t+=dt;if(f.t>=.9){f.m.emissive.setHex(f.c);f.m.emissiveIntensity=f.i;flashes.splice(i,1)}else{f.m.emissive.setHex(0xf0b23e);f.m.emissiveIntensity=.55*Math.sin(Math.PI*f.t/.9)+.05}}
+ controls.update();renderer.render(scene,camera);
+ const W=innerWidth,Hh=innerHeight;
+ for(const l of labels){let vis=true;for(let p=l.o;p;p=p.parent)if(!p.visible){vis=false;break}
+  l.o.getWorldPosition(v);v.y+=typeof l.dy==='function'?l.dy():l.dy;v.project(camera);
+  if(!vis||v.z>1||v.z<-1){l.el.style.opacity=0;continue}
+  l.el.style.opacity=l.o.userData.dim?.3:l.o.userData.soft?(W<700?0:.4):1;l.el.style.transform=`translate(-50%,-50%) translate(${((v.x+1)/2*W).toFixed(1)}px,${((1-v.y)/2*Hh).toFixed(1)}px)`}
+}
+
+/* ================= 5b. THEME, TELEMETRY, AUDIT, CASE SIMULATOR ================= */
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const CFG=(window.XR&&XR.cfg)||{};
+const PREF=Object.assign({th:CFG.theme||'dark',hc:false,fs:100,ls:false},store.get('prefs',{}));
+function applyTheme(){let m=PREF.th;if(m==='auto')m=matchMedia('(prefers-color-scheme:light)').matches?'light':'dark';
+ const h=document.documentElement,lt_=m==='light',bg=lt_?0xeaf1f3:INK;h.dataset.theme=m;h.dataset.contrast=PREF.hc?'hc':'';h.style.setProperty('--fs',PREF.fs/100);h.classList.toggle('ls',!!PREF.ls);
+ scene.background.setHex(bg);scene.fog.color.setHex(bg);
+ scene.children.forEach(o=>{if(o.isMesh&&o.geometry.type==='CircleGeometry')o.material.color.setHex(lt_?0xdde7ea:0x10242b);else if(o.isMesh&&o.geometry.type==='CylinderGeometry')o.material.color.setHex(lt_?0xc7d6db:0x17323b);else if(o.isHemisphereLight)o.groundColor.setHex(lt_?0x9fb4ba:0x1a2c33)});
+ document.querySelectorAll('[data-th]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.th===PREF.th));$('#sHc').setAttribute('aria-pressed',PREF.hc);$('#sLs').setAttribute('aria-pressed',PREF.ls);$('#sFv').textContent=PREF.fs+'%';store.set('prefs',PREF);layout()}
+/* ---- offline telemetry: one aggregate row per student and lesson, kept in localStorage ---- */
+function tel(fn){if(!L)return;try{const d=store.get('tele',{who:'',rows:{}});if(CFG.askName&&!d.who)return;const w=d.who||'Guest',k=w+'|'+L.id;
+ const r=d.rows[k]||(d.rows[k]={s:w,id:L.id,title:'',secs:0,steps:[0,0,0],qt:0,qo:0,cb:null,cm:null,ch:null,last:''});r.title=(L.topic&&L.topic[0])||L.id;r.last=new Date().toISOString();fn(r);
+ const ks=Object.keys(d.rows);if(ks.length>900)delete d.rows[ks[0]];store.set('tele',d)}catch(e){}}
+setInterval(()=>{if(L&&!document.hidden)tel(r=>{r.secs+=5})},5000);
+const csvCell=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
+function teleRows(){const d=store.get('tele',{rows:{}});return Object.values(d.rows)}
+function csvText(){const h=['Student','Lesson ID','Lesson','Seconds','Step1 views','Step2 views','Step3 views','Quiz attempts','Quiz correct','Case best score','Case max','Case health','Last activity'];
+ return [h.map(csvCell).join(',')].concat(teleRows().map(r=>[r.s,r.id,r.title,r.secs,r.steps[0],r.steps[1],r.steps[2],r.qt,r.qo,r.cb,r.cm,r.ch,r.last].map(csvCell).join(','))).join('\r\n')}
+function dl(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+text],{type}));a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),3000)}
+/* ---- dialogs ---- */
+let dlgOpen=null;
+function dialog(id,on){const e=$('#'+id);e.hidden=!on;$('#dscrim').classList.toggle('on',on);dlgOpen=on?id:null;if(on)(e.querySelector('input,button')||e).focus()}
+$('#dscrim').onclick=()=>dlgOpen&&dialog(dlgOpen,false);$('#setX').onclick=()=>dialog('set',false);$('#audX').onclick=()=>dialog('aud',false);
+addEventListener('keydown',e=>{if(e.key==='Escape'&&dlgOpen)dialog(dlgOpen,false)});
+document.querySelectorAll('[data-th]').forEach(b=>b.onclick=()=>{PREF.th=b.dataset.th;applyTheme()});
+$('#sHc').onclick=()=>{PREF.hc=!PREF.hc;applyTheme()};$('#sLs').onclick=()=>{PREF.ls=!PREF.ls;applyTheme()};
+$('#sFm').onclick=()=>{PREF.fs=clamp(PREF.fs-10,80,150);applyTheme()};$('#sFp').onclick=()=>{PREF.fs=clamp(PREF.fs+10,80,150);applyTheme()};
+$('#sWhoGo').onclick=()=>{const d=store.get('tele',{who:'',rows:{}});d.who=$('#sWho').value.trim().slice(0,40);store.set('tele',d);toast(t(['Saved','सहेजा गया']))};
+function reportTable(){const tb=$('#sTbl');tb.innerHTML='';const hr=tb.insertRow();['Student','Lesson','Time','Steps','Quiz','Case'].forEach(h=>{const c=document.createElement('th');c.textContent=h;hr.appendChild(c)});
+ teleRows().sort((a,b)=>String(b.last).localeCompare(String(a.last))).forEach(r=>{const tr=tb.insertRow();[r.s,r.title,Math.round(r.secs/60)+' min',r.steps.map(x=>x>0?'✓':'·').join(''),r.qt?`${r.qo}/${r.qt}`:'-',r.cb==null?'-':`${r.cb}/${r.cm} (${r.ch}%)`].forEach(v=>{tr.insertCell().textContent=v})})}
+function unlockReport(){$('#sLock').hidden=true;$('#sRep').hidden=false;reportTable()}
+$('#sPinGo').onclick=()=>{if($('#sPin').value===String(CFG.pin))unlockReport();else toast(t(['Wrong PIN','गलत PIN']))};
+$('#sCsv').onclick=()=>dl('edu-xr-class-report.csv',csvText(),'text/csv');
+$('#sJson').onclick=()=>dl('edu-xr-class-report.json',JSON.stringify(teleRows(),null,1),'application/json');
+$('#sClr').onclick=()=>{if(confirm('Delete all stored scores on this device? (इस डिवाइस के सभी स्कोर मिटाएँ?)')){const d=store.get('tele',{who:''});store.set('tele',{who:d.who||'',rows:{}});reportTable()}};
+function openSet(){const d=store.get('tele',{who:''});$('#sWho').value=d.who||'';const need=CFG.pin!=null&&CFG.pin!=='';$('#sLock').hidden=!need;$('#sRep').hidden=need;if(!need)reportTable();dialog('set',true)}
+/* ---- NCERT audit badge ---- */
+function auditNow(){if(!L)return{tier:'unaudited'};if(L.auditStamp)return L.auditStamp;const v=store.get('verified',{})[L.id];
+ if(L.co&&L.ch&&window.XR&&XR.audit)return XR.audit({id:L.id,topic:L.topic,nodes:L.nodes,steps:L.steps},L.co.id,L.ch.no,v&&v.by);return{tier:'unaudited'}}
+function renderBadge(){const a=auditNow(),b=$('#hBadge');const tot=a.matched?a.matched.length+(a.missing?a.missing.length:0):0;
+ const T={unaudited:['Unaudited','अपरीक्षित'],gap:[`Terms missing ${a.matched?a.matched.length:0}/${tot}`,`शब्द कम ${a.matched?a.matched.length:0}/${tot}`],aligned:[`Syllabus-aligned ${a.matched?a.matched.length:0}/${tot}`,`पाठ्यक्रम-संरेखित ${a.matched?a.matched.length:0}/${tot}`],verified:[`NCERT-verified · ${a.verifiedBy||''}`,`NCERT-सत्यापित · ${a.verifiedBy||''}`]}[a.tier]||['Unaudited','अपरीक्षित'];
+ b.className='badge '+a.tier;b.textContent=tl(T).replace('\n',' / ');b.setAttribute('aria-label','NCERT audit: '+T[0])}
+$('#hBadge').onclick=()=>{const a=auditNow(),B=$('#audB');B.innerHTML='';const P=(txt,cls)=>{const p=document.createElement('p');p.textContent=txt;if(cls)p.className=cls;p.style.margin='4px 0';B.appendChild(p);return p};
+ const ch=a.ch||(a.ncTitle?{ncNo:a.ncNo,ncTitle:a.ncTitle,conf:a.conf}:null);
+ if(ch)P(`${t(['Textbook chapter','पाठ्यपुस्तक अध्याय'])}: ${ch.ncNo?'Ch. '+ch.ncNo+' · ':''}${ch.ncTitle}${ch.conf?'':'  ('+t(['confirm title and number in the book','शीर्षक व क्रमांक पुस्तक में जाँचें'])+')'}`);
+ else P(t(['This lesson is not mapped to a register chapter, so no audit is possible.','यह पाठ किसी रजिस्टर अध्याय से जुड़ा नहीं है।']));
+ if(a.matched){const h=document.createElement('h3');h.textContent=t(['Statutory keywords found','मिले वैधानिक शब्द']);B.appendChild(h);const c1=document.createElement('div');c1.className='chips';a.matched.forEach(k=>{const s=document.createElement('span');s.className='chip ok';s.textContent=k;c1.appendChild(s)});B.appendChild(c1);
+  const h2=document.createElement('h3');h2.textContent=t(['Missing from this lesson','इस पाठ में अनुपस्थित']);B.appendChild(h2);const c2=document.createElement('div');c2.className='chips';a.missing.forEach(k=>{const s=document.createElement('span');s.className='chip no';s.textContent=k;c2.appendChild(s)});if(!a.missing.length)c2.textContent='-';B.appendChild(c2)}
+ P(t(['This is a keyword check, not a comparison with the book text. "NCERT-verified" appears only after a teacher confirms it.','यह कीवर्ड जाँच है, पुस्तक-पाठ से मिलान नहीं। "NCERT-सत्यापित" केवल शिक्षक की पुष्टि के बाद दिखता है।']),'note').style.cssText='font-size:12px;color:var(--muted);margin-top:10px';
+ if(a.tier==='verified'&&a.ref)P((t(['Reference','संदर्भ'])+': ')+a.ref);
+ if(!L.auditStamp&&a.ch){const v=store.get('verified',{})[L.id]||{};const h=document.createElement('h3');h.textContent=t(['Teacher verification','शिक्षक सत्यापन']);B.appendChild(h);
+  const l1=document.createElement('label'),i1=document.createElement('input');l1.textContent=t(['Your name','आपका नाम']);i1.type='text';i1.value=v.by||brand.teacher||'';l1.appendChild(i1);B.appendChild(l1);
+  const l2=document.createElement('label'),i2=document.createElement('input');l2.textContent=t(['Book page or exercise checked','जाँचा गया पृष्ठ/अभ्यास']);i2.type='text';i2.value=v.ref||'';l2.appendChild(i2);B.appendChild(l2);
+  const r=document.createElement('div');r.className='row';const ok=document.createElement('button');ok.className='btn pri';ok.type='button';ok.textContent=t(['Mark verified','सत्यापित करें']);
+  ok.onclick=()=>{if(!i1.value.trim()||!i2.value.trim()){toast(t(['Enter name and page','नाम व पृष्ठ लिखें']));return}const all=store.get('verified',{});all[L.id]={by:i1.value.trim(),ref:i2.value.trim(),ts:new Date().toISOString()};store.set('verified',all);renderBadge();dialog('aud',false);toast(t(['Marked verified','सत्यापित']))};
+  const no=document.createElement('button');no.className='btn';no.type='button';no.textContent=t(['Remove mark','निशान हटाएँ']);no.onclick=()=>{const all=store.get('verified',{});delete all[L.id];store.set('verified',all);renderBadge();dialog('aud',false)};r.append(ok,no);B.appendChild(r)}
+ dialog('aud',true)};
+/* ---- HOTS case study simulator ---- */
+const CS={on:false,def:null,di:-1,pts:0,max:0,health:50,fx:new Map(),objs:{},last:null};
+const FXC={good:0x2fbf71,warn:0xf0b23e,bad:0xe8453c};
+const caseOf=l=>l&&(l.case||(window.XR&&XR.cases&&XR.cases[l.id]))||null;
+function nodeObjs(){const m={};if(!L||!L.nodes)return m;root.traverse(o=>{const i=o.userData&&o.userData.info;if(i&&Array.isArray(i.t)){const k=L.nodes.findIndex(n=>n[0]===i.t[0]);if(k>=0&&!m[k])m[k]=o}});return m}
+function fxApply(i,v){const o=CS.objs[i];if(!o)return;const e=CS.fx.get(i)||{o,base:new Map(),sc:o.scale.x||1};
+ o.traverse(m=>{if(m.isMesh&&!e.base.has(m))e.base.set(m,{c:m.material.emissive.clone(),i:m.material.emissiveIntensity})});
+ e.v=v;e.tsc=v==='good'?1.16:v==='bad'?.86:1;e.tilt=v==='bad'?.16:0;CS.fx.set(i,e)}
+function fxTick(dt,tm){CS.fx.forEach(e=>{const k=Math.min(1,dt*5);e.sc+=(e.tsc-e.sc)*k;e.o.scale.setScalar(e.sc);e.o.rotation.z+=(e.tilt-e.o.rotation.z)*k;
+ const p=.5+.3*Math.sin(tm*(e.v==='bad'?9:3));e.base.forEach((b,m)=>{m.material.emissive.setHex(FXC[e.v]);m.material.emissiveIntensity=p})})}
+function fxClear(){CS.fx.forEach(e=>{e.o.scale.setScalar(1);e.o.rotation.z=0;e.base.forEach((b,m)=>{m.material.emissive.copy(b.c);m.material.emissiveIntensity=b.i})});CS.fx.clear()}
+function lookAt(i){const o=CS.objs[i];if(!o)return;const tg=new THREE.Vector3();o.getWorldPosition(tg);tg.y=1.2;const off=camera.position.clone().sub(controls.target);camAnim={p0:camera.position.clone(),p1:tg.clone().add(off),t0:controls.target.clone(),t1:tg,t:0}}
+function caseOpen(){const def=caseOf(L);if(!def)return;fxClear();CS.def=def;CS.di=-1;CS.pts=0;CS.max=def.d.length*2;CS.health=50;CS.last=null;CS.objs=nodeObjs();CS.on=true;
+ $('#console').hidden=true;$('#casep').hidden=false;if(H.reset)H.reset();$('#tip').classList.remove('on');renderCase();tel(r=>{r.ct=(r.ct||0)+1})}
+function caseClose(){CS.on=false;fxClear();$('#casep').hidden=true;$('#console').hidden=false;renderHud();layout()}
+function renderCase(){if(!CS.on)return;const d=CS.def,P=$('#casep');P.innerHTML='';const E=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e};
+ const top=E('div','ct');top.append(E('h2','',`${t(['HOTS Case','HOTS केस'])}: ${t(d.t)}`));
+ const mt=E('div','meter');mt.innerHTML='<small></small><div><i></i></div>';mt.firstChild.textContent=`${t(['Business health','व्यवसाय स्वास्थ्य'])}: ${CS.health}%`;const bar=mt.querySelector('i');bar.style.width=CS.health+'%';bar.style.background=CS.health>=70?'var(--good)':CS.health>=40?'var(--gold)':'var(--bad)';
+ mt.setAttribute('role','progressbar');mt.setAttribute('aria-valuenow',CS.health);mt.setAttribute('aria-valuemin',0);mt.setAttribute('aria-valuemax',100);top.append(mt);
+ const x=E('button','btn',t(['Close','बंद']));x.type='button';x.onclick=caseClose;top.append(x);P.append(top);
+ const nx=(label,fn,pri)=>{const b=E('button','btn'+(pri?' pri':''),t(label));b.type='button';b.onclick=fn;return b};
+ if(CS.di<0){P.append(E('p','',tl(d.story)));P.append(nx(['Start diagnosing →','निदान शुरू करें →'],()=>{CS.di=0;CS.locked=false;renderCase()},1))}
+ else if(CS.di<d.d.length){const q=d.d[CS.di];P.append(E('p','',`${CS.di+1}/${d.d.length} · ${tl(q.q)}`));const ol=E('div','opts');
+  q.o.forEach((o,k)=>{const b=E('button','btn opt');b.type='button';b.append(E('b','','ABC'[k]),E('span','',tl(o.t)));
+   if(CS.last&&CS.last.q===CS.di){b.disabled=true;if(o===CS.last.o)b.classList.add(o.v);else if(o.v==='good')b.classList.add('best')}else b.onclick=()=>choose(q,o);ol.append(b)});P.append(ol);
+  if(CS.last&&CS.last.q===CS.di){P.append(E('div','fb '+CS.last.o.v,tl(CS.last.o.f)));P.append(nx(CS.di+1<d.d.length?['Next decision →','अगला निर्णय →']:['See verdict →','निष्कर्ष देखें →'],()=>{CS.di++;CS.last=null;if(CS.di>=d.d.length)finishCase();renderCase()},1))}}
+ else{const r=CS.pts/CS.max,g=r>=.75?['Excellent diagnosis. You applied the concept correctly.','उत्कृष्ट निदान। आपने अवधारणा सही लागू की।']:r>=.5?['Good, but refine your reasoning on the weaker decision.','अच्छा, पर कमज़ोर निर्णय का तर्क सुधारें।']:['Revisit the lesson steps, then try again.','पाठ के चरण दोबारा देखें, फिर प्रयास करें।'];
+  P.append(E('p','',`${t(['Score','अंक'])}: ${CS.pts}/${CS.max} · ${t(['Health','स्वास्थ्य'])} ${CS.health}%\n${tl(g)}`));
+  if(d.c&&d.c.length){const c=E('div','chips');d.c.forEach(k=>c.append(E('span','chip ok',t(k))));P.append(E('p','',t(['Concepts tested:','जाँची गई अवधारणाएँ:'])),c)}
+  const row=E('div','row');row.append(nx(['Try again','फिर प्रयास'],caseOpen),nx(['Back to lesson','पाठ पर लौटें'],caseClose,1));P.append(row)}
+ layout()}
+function choose(q,o){const v=o.v;CS.pts+=v==='good'?2:v==='warn'?1:0;CS.health=clamp(CS.health+(v==='good'?25:v==='warn'?5:-20),0,100);CS.last={q:CS.di,o};
+ const ns=Array.isArray(o.n)?o.n:[o.n];ns.forEach(i=>fxApply(i,v));if(ns.length)lookAt(ns[0]);renderCase()}
+function finishCase(){tel(r=>{r.cb=Math.max(r.cb||0,CS.pts);r.cm=CS.max;r.ch=CS.health})}
+$('#bCase').onclick=caseOpen;$('#bSet').onclick=openSet;
+
+/* ================= 6. UI WIRING ================= */
+$('#bPrev').onclick=()=>goStep(stepI-1);$('#bNext').onclick=()=>{if(stepI<2)goStep(stepI+1);else{const n=nextL();n&&load(n)}};$('#fFind').addEventListener('input',renderNav);$('#bReset').onclick=reset;
+$('#tipX').onclick=()=>{$('#tip').classList.remove('on');tipCur=null};
+document.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{lang=b.dataset.lang;store.set('lang',lang);renderAll()});
+$('#bFull').onclick=()=>{try{(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()).catch(()=>{})}catch(e){}};
+function drawer(on){$('#drawer').classList.toggle('on',on);$('#scrim').classList.toggle('on',on||$('#quiz').classList.contains('on'));if(on){$('#fTeacher').value=brand.teacher;$('#fSchool').value=brand.school;$('#dX').focus()}}
+$('#bMenu').onclick=()=>drawer(true);$('#dX').onclick=()=>drawer(false);
+$('#scrim').onclick=()=>{drawer(false);quiz(false)};
+addEventListener('keydown',e=>{if(e.key==='Escape'){drawer(false);quiz(false)}
+ if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))return;if(e.key==='ArrowRight')goStep(stepI+1);if(e.key==='ArrowLeft')goStep(stepI-1)});
+function quiz(on){const q=$('#quiz');q.classList.toggle('on',on);$('#scrim').classList.toggle('on',on||$('#drawer').classList.contains('on'));if(!on||!L.quiz)return;
+ $('#qQ').textContent=tl(L.quiz.q);$('#qF').textContent='';const o=$('#qO');o.innerHTML='';
+ L.quiz.o.forEach((x,i)=>{const b=document.createElement('button');b.type='button';b.className='btn';b.textContent=tl(x);
+  b.onclick=()=>{const ok=i===L.quiz.a;b.classList.add(ok?'ok':'no');tel(r=>{r.qt++;if(ok)r.qo++});$('#qF').textContent=t(ok?UI.right:UI.wrong);$('#qF').style.color=ok?'var(--good)':'var(--bad)'};o.appendChild(b)});$('#qX').focus()}
+$('#bQuiz').onclick=()=>quiz(true);$('#qX').onclick=()=>quiz(false);
+
+const STOP=new Set('the and for with from into its are was that this of in on to a an is single'.split(' '));
+function match(cfg){const tok=`${cfg.sub} ${cfg.topic} ${cfg.chapter}`.toLowerCase().split(/[^a-z0-9]+/).filter(w=>w.length>2&&!STOP.has(w));let best=null,bs=0;
+ ALL.forEach(x=>{const k=' '+x.keys+' ';const s=tok.reduce((n,w)=>n+(k.includes(' '+w+' ')?1:0),0);if(s>bs){bs=s;best=x}});return bs>=1?best:null}
+$('#fGen').addEventListener('submit',e=>{e.preventDefault();
+ brand={teacher:$('#fTeacher').value.trim()||'Teacher',school:$('#fSchool').value.trim()};store.set('brand',brand);
+ const cfg={subject:$('#fSubject').value,chapter:$('#fChapter').value.trim(),topic:$('#fTopic').value.trim(),sub:$('#fSub').value.trim(),notes:[$('#fN1').value.trim(),$('#fN2').value.trim(),$('#fN3').value.trim()]};
+ if(!cfg.sub)return;const m=match(cfg);drawer(false);
+ if(m){load(m);toast(`${t(UI.matched)}: ${t(m.topic)}`)}else{store.set('custom',cfg);load(customLesson(cfg));toast(t(UI.built))}});
+
+function fromHash(){if(window.XR&&XR.boot)return dataLesson(XR.boot);const id=location.hash.slice(1)||store.get('last','')||ALL[0].id;
+ if(id==='custom-lesson'){const c=store.get('custom',null);if(c)return customLesson(c)}
+ return ALL.find(x=>x.id===id)||ALL[0]}
+addEventListener('hashchange',()=>{if(window.XR&&XR.boot)return;const x=fromHash();if(x.id!==L.id)load(x,true)});
+
+if(window.XR&&XR.boot)document.documentElement.classList.add('solo');
+applyTheme();if(window.XR&&XR.boot&&CFG.askName&&!store.get('tele',{who:''}).who)setTimeout(openSet,700);
+if(/[?&]embed/.test(location.search))document.documentElement.classList.add('embed');
+addEventListener('message',e=>{const m=e.data;if(!m||m.xrStudio!==1||e.source!==parent)return;
+ try{if(m.brand)brand=m.brand;if(m.lang&&/^(en|hi|bi)$/.test(m.lang)){lang=m.lang}
+  load(dataLesson(m.lesson),true);if(Number.isInteger(m.step))goStep(m.step,true);renderAll();parent.postMessage({xrAck:1,ok:true},'*')}
+ catch(err){parent.postMessage({xrAck:1,ok:false,msg:String(err&&err.message||err)},'*')}});
+layout();load(fromHash(),true);frame();
+try{if(parent!==window)parent.postMessage({xrReady:1},'*')}catch(e){}
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(layout);
+if(location.search==='?selftest'){const out=[],tiers={};let nCase=0;ALL.forEach(x=>{try{load(x,true);for(let i=0;i<3;i++){goStep(i,true);for(let k=0;k<40;k++)H.update&&H.update(1+k*.05,.05);(H.actions||[]).forEach(a=>{a.label();if(!(a.off&&a.off()))a.run()});H.readout&&H.readout();renderHud();H.update&&H.update(9,.05)}['hi','bi','en'].forEach(g=>{lang=g;renderAll()});quiz(true);quiz(false);if(caseOf(x)){caseOpen();CS.def.d.forEach((q,qi)=>{CS.di=qi;q.o.forEach(o=>{CS.last=null;choose(q,o)})});CS.di=CS.def.d.length;finishCase();renderCase();caseClose();nCase++}renderBadge();const au=auditNow();tiers[au.tier]=(tiers[au.tier]||0)+1;reset()}catch(e){out.push(x.id+': '+e.message)}});const p=document.createElement('pre');p.id='st';p.textContent='SELFTEST '+ALL.length+' lessons; cases '+nCase+'; audit '+JSON.stringify(tiers)+'; errors: '+(out.join(' | ')||'none');document.body.appendChild(p)}
+</script>
+<script src="../../assets/pwa.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#24392f"/>
+  <circle cx="256" cy="246" r="168" fill="#2c4639"/>
+  <!-- open book -->
+  <path d="M120 300 C 170 270 220 272 256 300 L 256 392 C 220 366 170 364 120 392 Z" fill="#f3efe3"/>
+  <path d="M392 300 C 342 270 292 272 256 300 L 256 392 C 292 366 342 364 392 392 Z" fill="#e6dfcb"/>
+  <path d="M256 300 L 256 392" stroke="#24392f" stroke-width="6"/>
+  <!-- spark rising from the book -->
+  <path d="M256 118 L 276 196 L 354 216 L 276 236 L 256 314 L 236 236 L 158 216 L 236 196 Z" fill="#f2b84b"/>
+  <circle cx="352" cy="140" r="14" fill="#c7793f"/>
+  <circle cx="166" cy="150" r="10" fill="#ee9a8a"/>
+</svg>

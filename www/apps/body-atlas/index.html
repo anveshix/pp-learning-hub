@@ -1,0 +1,1209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Marrow 3D Human Body Atlas</title>
+<meta name="description" content="Interactive 3D human body atlas built with Three.js. Rotate, search and select organs across ten body systems, cut organs open, follow guided tours (blood circuit, meal, breath) and take a Name That Structure quiz. Looks like a clean medical anatomy viewer; also known as an anatomy explorer or organ atlas.">
+<link rel="stylesheet" href="tw.css">
+<script src="three.min.js"></script>
+<script src="OrbitControls.js"></script>
+<link rel="icon" href="../../icons/icon-192.png">
+<meta name="theme-color" content="#0f766e">
+<style>
+:root{--bg:#e9ecef;--panel:#ffffff;--ink:#1f2937;--mut:#6b7280;--line:#e5e7eb;--acc:#0f766e}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:var(--bg);overflow:hidden}
+#app{display:grid;grid-template-columns:292px minmax(0,1fr) 340px;height:100vh;height:100dvh}
+.panel{background:var(--panel);overflow-y:auto;scrollbar-width:thin;display:flex;flex-direction:column}
+#left{border-right:1px solid var(--line)}#right{border-left:1px solid var(--line)}
+.pad{padding:14px 16px}
+.brand{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line)}
+.logo{width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,#0f766e,#14b8a6);display:grid;place-items:center;color:#fff;font-weight:800}
+.brand h1{font-size:15px;margin:0;font-weight:700;line-height:1.1}.brand small{color:var(--mut);font-size:11px}
+.h{font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--mut);font-weight:700;margin:0 0 8px}
+#search{width:100%;padding:9px 12px 9px 34px;border:1px solid var(--line);border-radius:10px;font-size:13px;background:#f9fafb url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%239ca3af' stroke-width='2'%3E%3Ccircle cx='7' cy='7' r='5'/%3E%3Cpath d='M11 11l4 4'/%3E%3C/svg%3E") 11px 50% no-repeat;outline:none}
+#search:focus{border-color:var(--acc);background-color:#fff}
+#results{margin-top:6px;display:flex;flex-direction:column;gap:2px;max-height:190px;overflow:auto}
+.res{display:flex;justify-content:space-between;gap:8px;padding:6px 9px;border-radius:8px;font-size:12.5px;cursor:pointer;border:0;background:none;text-align:left;color:inherit}
+.res:hover,.res.on{background:#f0fdfa}.res span{color:var(--mut);font-size:11px}
+.sys{display:flex;align-items:center;gap:9px;padding:6px 4px;font-size:13px;cursor:pointer;border-radius:8px;user-select:none}
+.sys:hover{background:#f9fafb}.dot{width:11px;height:11px;border-radius:50%;flex:none}
+.sys .nm{flex:1}.sys .ct{font-size:10.5px;color:var(--mut)}
+.sw{width:32px;height:18px;border-radius:99px;background:#d1d5db;position:relative;transition:.15s;flex:none;border:0;padding:0;cursor:pointer}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;transition:.15s;box-shadow:0 1px 2px #0003}
+.sw[aria-checked=true]{background:var(--acc)}.sw[aria-checked=true]::after{left:16px}
+.btn{border:1px solid var(--line);background:#fff;border-radius:10px;padding:8px 11px;font-size:12.5px;cursor:pointer;color:inherit;text-align:left;transition:.12s}
+.btn:hover{border-color:var(--acc);background:#f0fdfa}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}.btn.pri:hover{background:#0d5f58}
+.tour{display:block;width:100%;margin-bottom:6px}.tour b{display:block;font-size:13px}.tour span{font-size:11px;color:var(--mut)}
+#center{position:relative;min-width:0;background:radial-gradient(ellipse at 50% 35%,#f5f6f8 0%,#e3e6ea 100%)}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block;outline:none}
+#tip{position:absolute;pointer-events:none;background:#111827e6;color:#fff;font-size:12px;padding:4px 9px;border-radius:7px;transform:translate(12px,12px);display:none;white-space:nowrap;z-index:5}
+#camBar{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);display:flex;gap:4px;background:#ffffffee;backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:14px;padding:5px;box-shadow:0 6px 24px #0002;z-index:4;max-width:96%;flex-wrap:wrap;justify-content:center}
+#camBar button{border:0;background:none;padding:7px 12px;border-radius:9px;font-size:12.5px;cursor:pointer;color:var(--ink);font-weight:600}
+#camBar button:hover{background:#f0fdfa}#camBar button.on{background:var(--acc);color:#fff}
+#camBar button:disabled{opacity:.4;cursor:default}
+#banner{position:absolute;top:14px;left:50%;transform:translateX(-50%);background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 16px;box-shadow:0 6px 24px #0002;max-width:min(560px,92%);z-index:4;display:none;font-size:13px}
+#banner b{display:block;font-size:13.5px;margin-bottom:2px}#banner .row{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+#banner .q{font-size:15px;font-weight:700;margin-bottom:6px}
+.opt{border:1px solid var(--line);background:#fff;border-radius:9px;padding:6px 11px;font-size:12.5px;cursor:pointer}.opt:hover{border-color:var(--acc)}
+.opt.ok{background:#dcfce7;border-color:#16a34a}.opt.bad{background:#fee2e2;border-color:#dc2626}
+#loading{position:absolute;inset:0;display:grid;place-items:center;font-size:13px;color:var(--mut);background:#e9ecef;z-index:9}
+#empty{padding:34px 22px;text-align:center;color:var(--mut);font-size:13px;line-height:1.6}
+#empty .ico{font-size:34px;margin-bottom:6px}
+.hi{color:#6b7280;font-weight:500}.fw{display:flex;flex-wrap:wrap;gap:6px}.flex-1{flex:1}
+.badge{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:600;padding:3px 10px;border-radius:99px;background:#f3f4f6}
+#oname{font-size:21px;font-weight:750;margin:8px 0 0;line-height:1.15}#ohi{font-size:14px;color:var(--mut);margin-top:2px}
+#odesc{font-size:13.2px;line-height:1.6;margin:12px 0 0;color:#374151}
+.facts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.fact{background:#f9fafb;border:1px solid var(--line);border-radius:10px;padding:8px 10px}.fact small{display:block;color:var(--mut);font-size:10.5px;text-transform:uppercase;letter-spacing:.06em}.fact b{font-size:13px}
+.chip{border:1px solid var(--line);background:#fff;border-radius:99px;padding:5px 11px;font-size:12px;cursor:pointer;color:inherit}
+.chip:hover{border-color:var(--acc)}.chip.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+#partInfo{margin-top:10px;font-size:12.8px;line-height:1.55;background:#f0fdfa;border:1px solid #99f6e4;border-radius:10px;padding:10px 12px;display:none}
+#partInfo b{display:block;margin-bottom:2px}
+.foot{margin-top:auto;padding:12px 16px;border-top:1px solid var(--line);font-size:10.8px;color:var(--mut);line-height:1.5}
+@media (max-width:1100px){#app{grid-template-columns:240px minmax(0,1fr) 290px}}
+@media (max-width:820px){
+ html,body{overflow:auto}#app{display:flex;flex-direction:column;height:auto}
+ #center{height:62vh;min-height:360px;order:1}#camBar{bottom:8px;gap:1px;flex-wrap:nowrap;padding:3px}#camBar button{padding:6px 6px;font-size:11px;white-space:nowrap}#left{order:2;border:0}#right{order:3;border:0}
+}
+
+.seg{display:flex;gap:4px;background:#f1f5f9;border-radius:10px;padding:3px}.seg button{flex:1;border:0;background:transparent;border-radius:8px;padding:6px 4px;font-size:11.5px;cursor:pointer;color:var(--mut);line-height:1.25}
+.seg button b{display:block;font-size:12px}.seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 4px #0002}.seg button.on b{color:var(--acc)}
+#lbls{position:absolute;inset:0;pointer-events:none;z-index:3;overflow:hidden}.lbl{position:absolute;transform:translate(10px,-50%);background:#fffffff2;border:1px solid var(--line);border-radius:6px;padding:2px 7px;font-size:11px;white-space:nowrap;box-shadow:0 1px 4px #0002}
+.ldot{position:absolute;width:7px;height:7px;margin:-3.5px 0 0 -3.5px;border-radius:50%;background:var(--acc);border:1.5px solid #fff;box-shadow:0 0 0 1px var(--acc)}
+.deep{background:#f0fdfa;border:1px solid #99f6e4;border-radius:10px;padding:8px 10px;margin-top:12px;font-size:12.5px;line-height:1.55}.deep .h{margin:0 0 4px}
+.dis{background:#fef2f2;border:1px solid #fecaca;color:#991b1b;border-radius:99px;padding:3px 10px;font-size:11.5px}
+.syl{font-size:12px;color:var(--mut);line-height:1.6;margin:4px 0 0;padding-left:16px}
+#cred{position:fixed;inset:0;background:#0f172acc;z-index:50;display:none;align-items:center;justify-content:center;padding:16px}
+#cred .box{background:#fff;border-radius:14px;max-width:720px;width:100%;max-height:88vh;overflow:auto;padding:20px 24px;font-size:13px;line-height:1.6;color:var(--ink)}
+#cred h2{margin:0 0 8px;font-size:18px}#cred h3{margin:14px 0 4px;font-size:13px}#cred code{background:#f1f5f9;padding:1px 5px;border-radius:5px;font-size:12px}#cred ul{margin:4px 0 0;padding-left:18px}
+</style>
+<style id="hub-touch">/* Bigger tap targets for phones (PP Learning Hub) */.brand a.logo{width:36px;height:36px;min-width:36px;flex:none}.chip{min-height:32px}#camBar button{min-height:34px}#credBtn{display:inline-block;padding:9px 2px}.sw{width:50px;height:30px}.sw::after{top:3px;left:3px;width:24px;height:24px}.sw[aria-checked=true]::after{left:23px}</style>
+</head>
+<body>
+<div id="app">
+ <aside id="left" class="panel">
+  <div class="brand"><a href="../../" class="logo" style="text-decoration:none" title="All apps (सभी ऐप)" aria-label="All apps (सभी ऐप)">🏠</a><div><h1>Marrow <span style="font-weight:500">Body Atlas</span></h1><small>3D anatomy · Science &amp; Biology, Class 6–12 (शरीर रचना एटलस)</small></div></div>
+  <div class="pad" style="padding-bottom:4px"><p class="h">Your class (आपकी कक्षा)</p><div class="seg" id="lvl"></div></div>
+  <div class="pad" style="padding-bottom:8px"><p class="h">Search structures (खोजें)</p>
+   <input id="search" type="search" placeholder="heart, femur, aorta, brain, stomach…" autocomplete="off">
+   <div id="results"></div></div>
+  <div class="pad" style="padding-top:6px"><p class="h" style="display:flex;justify-content:space-between">Systems (तंत्र)<span id="allBtns"><button class="chip" id="allOn" style="padding:2px 8px;font-size:10.5px">All</button> <button class="chip" id="allOff" style="padding:2px 8px;font-size:10.5px">None</button></span></p>
+   <div id="systems"></div>
+   <div id="sexRow" class="seg" style="margin-top:8px"><button data-sx="m" class="on"><b>♂ Male</b>reproductive (पुरुष)</button><button data-sx="f"><b>♀ Female</b>reproductive (महिला)</button></div></div>
+  <div class="pad" style="padding-top:6px"><p class="h">Learn (सीखें)</p><div id="tours"></div></div>
+  <div class="foot">Built by <b>Paras Pranav</b> · PP Creations<br>Educational model built on real anatomical meshes (adult male dataset). Not for diagnosis. <a href="#" id="credBtn" style="color:var(--acc);font-weight:600">Credits &amp; licences</a></div>
+ </aside>
+ <main id="center">
+  <div id="loading"><div>Loading medical-grade anatomy…<br><small id="loadPct" style="opacity:.7">preparing</small></div></div>
+  <canvas id="cv" tabindex="0" aria-label="3D human body model"></canvas>
+  <div id="tip"></div><div id="lbls"></div>
+  <div id="banner"></div>
+  <div id="camBar">
+   <button data-v="front" class="on">Front</button><button data-v="side">Side</button><button data-v="back">Back</button>
+   <button data-v="whole">Whole Body</button><button id="isoBtn" disabled>Isolate Selected</button>
+  </div>
+ </main>
+ <aside id="right" class="panel">
+  <div id="empty"><div class="ico">🫀</div><b style="color:var(--ink)">Select a structure</b><br>Click any organ on the model, or search on the left, to open its details. Hover to see names. Drag to rotate, scroll to zoom, right-drag to pan.</div>
+  <div id="detail" style="display:none"></div>
+ </aside>
+</div>
+<div id="cred"><div class="box"></div></div>
+<script>
+/* ===== Marrow Body Atlas · core helpers & registry · by Paras Pranav (PP Creations) =====
+   To add an organ: call def({id,name,hi,sys,color,desc,size,weight,fn,parts:[...],cut:'z'|'x',build(c){...}})
+   build(c) receives c.g (outer group), c.inner (cutaway group), c.M(color,opts), c.IM(color,opts). */
+'use strict';
+const V=(x,y,z)=>new THREE.Vector3(x,y,z);
+const SYSTEMS=[
+ {id:'skin',name:'Skin',hi:'त्वचा',color:'#e8b9a0',on:true},
+ {id:'muscle',name:'Muscles',hi:'मांसपेशियाँ',color:'#c0392b',on:false},
+ {id:'skeleton',name:'Skeleton',hi:'कंकाल',color:'#d9d2bd',on:true},
+ {id:'heart',name:'Heart & Vessels',hi:'हृदय व रक्त वाहिकाएँ',color:'#e11d48',on:true},
+ {id:'lungs',name:'Lungs & Airway',hi:'फेफड़े व श्वास मार्ग',color:'#38bdf8',on:true},
+ {id:'digestion',name:'Digestion',hi:'पाचन तंत्र',color:'#f59e0b',on:true},
+ {id:'kidney',name:'Kidneys & Bladder',hi:'गुर्दे व मूत्राशय',color:'#a855f7',on:true},
+ {id:'brain',name:'Brain & Nerves',hi:'मस्तिष्क व तंत्रिकाएँ',color:'#ec4899',on:true},
+ {id:'senses',name:'Sense Organs',hi:'संवेदी अंग',color:'#f97316',on:true},
+ {id:'glands',name:'Glands & Immunity',hi:'ग्रंथियाँ व प्रतिरक्षा',color:'#84cc16',on:true},
+ {id:'repro',name:'Reproductive',hi:'प्रजनन तंत्र',color:'#14b8a6',on:true}
+];
+const ORGANS=[],BYID={};
+const sysOf=id=>SYSTEMS.find(s=>s.id===id);
+function def(o){o.mats=[];o.parts=o.parts||[];o.cut=o.cut||false;ORGANS.push(o);BYID[o.id]=o;return o}
+const SPH=new THREE.SphereGeometry(1,26,18);
+function MAT(o,c,opt){opt=opt||{};const a=opt.a==null?1:opt.a;
+ const m=new THREE.MeshStandardMaterial({color:c,roughness:opt.r==null?.55:opt.r,metalness:opt.m==null?.04:opt.m,side:THREE.DoubleSide,transparent:a<1,opacity:a,depthWrite:a>.5});
+ m.userData.base=new THREE.Color(c);m.userData.a=a;o.mats.push(m);return m}
+function ell(par,p,s,m,rot){const me=new THREE.Mesh(SPH,m);me.position.set(p[0],p[1],p[2]);me.scale.set(s[0],s[1],s[2]);if(rot)me.rotation.set(rot[0],rot[1],rot[2]);par.add(me);return me}
+function cyl(par,a,b,r1,r2,m,seg){a=V(a[0],a[1],a[2]);b=V(b[0],b[1],b[2]);const d=b.clone().sub(a);
+ const me=new THREE.Mesh(new THREE.CylinderGeometry(r2,r1,d.length(),seg||14,1),m);
+ me.position.copy(a).addScaledVector(d,.5);me.quaternion.setFromUnitVectors(V(0,1,0),d.clone().normalize());par.add(me);return me}
+function tube(par,pts,r,m,seg,rs,rfn){const c=new THREE.CatmullRomCurve3(pts.map(p=>V(p[0],p[1],p[2])),false,'catmullrom',.5);
+ seg=seg||pts.length*10;rs=rs||10;const g=new THREE.TubeGeometry(c,seg,r,rs,false);
+ if(rfn){const pa=g.attributes.position,t=new THREE.Vector3(),q=new THREE.Vector3();
+  for(let i=0;i<=seg;i++){const ctr=c.getPointAt(i/seg),f=rfn(i/seg);
+   for(let j=0;j<=rs;j++){const k=i*(rs+1)+j;t.fromBufferAttribute(pa,k);q.copy(t).sub(ctr).multiplyScalar(f).add(ctr);pa.setXYZ(k,q.x,q.y,q.z)}}
+  g.computeVertexNormals()}
+ const me=new THREE.Mesh(g,m);me.userData.curve=c;par.add(me);return me}
+function tor(par,p,R,r,m,rot,sc){const me=new THREE.Mesh(new THREE.TorusGeometry(R,r,8,22),m);me.position.set(p[0],p[1],p[2]);if(rot)me.rotation.set(rot[0],rot[1],rot[2]);if(sc)me.scale.set(sc[0],sc[1],sc[2]);par.add(me);return me}
+function box(par,p,s,m,rot){const me=new THREE.Mesh(new THREE.BoxGeometry(s[0],s[1],s[2]),m);me.position.set(p[0],p[1],p[2]);if(rot)me.rotation.set(rot[0],rot[1],rot[2]);par.add(me);return me}
+/* loft rings [y,halfWidth,halfDepth,cx,cz] into a closed-ish body surface */
+function loft(par,rings,m,seg){seg=seg||28;const pos=[],idx=[];
+ rings.forEach(r=>{for(let j=0;j<=seg;j++){const a=j/seg*Math.PI*2;pos.push((r[3]||0)+Math.cos(a)*r[1],r[0],(r[4]||0)+Math.sin(a)*r[2])}});
+ for(let i=0;i<rings.length-1;i++)for(let j=0;j<seg;j++){const a=i*(seg+1)+j,b=a+seg+1;idx.push(a,b,a+1,b,b+1,a+1)}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();
+ const me=new THREE.Mesh(g,m);par.add(me);return me}
+/* wrinkled surface (gyri, lobules) */
+function bumpy(geo,amp,fr,ph){const p=geo.attributes.position,v=new THREE.Vector3();ph=ph||0;
+ for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);const n=v.clone().normalize();
+  const d=Math.sin(v.x*fr+ph)*Math.sin(v.y*fr*1.1+1.3)+Math.sin(v.z*fr*.9+2.1)*Math.sin(v.x*fr*1.3)+Math.sin((v.x+v.y+v.z)*fr*1.7);
+  v.addScaledVector(n,d*amp);p.setXYZ(i,v.x,v.y,v.z)}geo.computeVertexNormals();return geo}
+function bumpEll(par,p,s,m,amp,fr,rot,ph){const g=bumpy(new THREE.SphereGeometry(1,48,34),amp,fr,ph);const me=new THREE.Mesh(g,m);me.position.set(p[0],p[1],p[2]);me.scale.set(s[0],s[1],s[2]);if(rot)me.rotation.set(rot[0],rot[1],rot[2]);par.add(me);return me}
+const pair=fn=>{fn(1);fn(-1)};
+const mir=(p,s)=>[p[0]*s,p[1],p[2]];
+/* instantiate all organs */
+function buildAll(root){
+ ORGANS.forEach(o=>{
+  const g=new THREE.Group(),inner=new THREE.Group();g.name=o.id;inner.visible=false;
+  const c={o,g,inner,M:(col,opt)=>MAT(o,col,opt),IM:(col,opt)=>{const m=MAT(o,col,opt);m.userData.inner=true;return m}};
+  o.g=g;o.inner=inner;o.build(c);g.add(inner);
+  g.traverse(m=>{if(m.isMesh){m.userData.oid=o.id;m.frustumCulled=false}});
+  o.space=o.space||g;root.add(g)});
+}
+
+/* ===== Skin, Muscles, Skeleton ===== */
+def({id:'skin',name:'Skin',hi:'त्वचा',sys:'skin',color:'#e8b9a0',ghost:true,
+ desc:'The body\'s largest organ, a waterproof, self-repairing barrier made of epidermis, dermis and hypodermis. It protects against germs, regulates temperature, senses touch and makes vitamin D.',
+ size:'≈1.7–2.0 m² area',weight:'≈3.5–4.5 kg',fn:'Protection, sensation, temperature control',
+ parts:[{k:'epi',n:'Epidermis',hi:'बाह्यत्वचा',d:'Thin outer layer of flat, keratin-rich cells that renews every ~4 weeks and carries melanin pigment.',p:[0,13.2,1.0],r:.3},
+  {k:'der',n:'Dermis',hi:'अंतस्त्वचा',d:'Thicker layer with collagen, blood vessels, nerve endings, sweat and oil glands, and hair follicles.',p:[0,12.2,.95],r:.3},
+  {k:'hyp',n:'Hypodermis',hi:'अधस्त्वचा',d:'Fat-rich deepest layer that insulates, cushions and anchors skin to muscle.',p:[0,11.2,.9],r:.3}],
+ build(c){const m=c.M('#e8b9a0',{a:.13,r:.8});
+  ell(c.g,[0,16.55,.05],[.92,1.12,1.02],m);cyl(c.g,[0,15.1,0],[0,15.95,0],.5,.46,m);
+  loft(c.g,[[15.3,.55,.5,0,0],[14.85,1.3,.7,0,0],[14.35,1.72,.9,0,.02],[13.0,1.5,.98,0,.05],[11.5,1.22,.84,0,0],[10.2,1.32,.88,0,0],[9.2,1.5,.9,0,0],[8.3,1.45,.82,0,0],[7.75,1.1,.6,0,0]],m);
+  pair(s=>{cyl(c.g,[1.85*s,14.25,0],[2.15*s,11.3,0],.46,.34,m);cyl(c.g,[2.15*s,11.3,0],[2.35*s,8.7,.1],.34,.25,m);ell(c.g,[2.5*s,8.1,.1],[.2,.55,.3],m);
+   loft(c.g,[[8.5,.76,.76,.8*s,0],[6.5,.62,.62,.85*s,.05],[4.7,.48,.5,.9*s,.1],[3.5,.5,.52,.92*s,.02],[2,.34,.36,.95*s,0],[.9,.26,.28,.95*s,0]],m,20);
+   ell(c.g,[.95*s,.3,.55],[.28,.28,.75],m)})}});
+
+/* ---- Muscles ---- */
+const MUS='#b5382c';
+function mus(id,name,hi,desc,size,fn,parts,build){def({id,name,hi,sys:'muscle',color:MUS,desc,size,weight:'—',fn,parts,build})}
+mus('pectoralis','Pectoralis Major','वृहत् वक्षपेशी','Fan-shaped chest muscle that flexes, adducts and rotates the arm inward. It is the main muscle behind pushing movements.','≈ 15 × 12 cm','Moves the shoulder; pushing',[
+ {k:'clav',n:'Clavicular head',hi:'क्लैविकुलर सिर',d:'Upper fibres from the collarbone; lifts the arm forward.',p:[.9,14.1,.85],r:.3},{k:'ster',n:'Sternocostal head',hi:'स्टर्नोकोस्टल सिर',d:'Larger lower fibres from sternum and ribs; pulls arm down and across the chest.',p:[.7,13.2,.9],r:.3}],
+ c=>{const m=c.M(MUS);pair(s=>{ell(c.g,[.85*s,13.55,.78],[.85,.55,.2],m,[0,.3*s,-.2*s]);})});
+mus('deltoid','Deltoid','डेल्टॉइड','Rounded cap of the shoulder with three parts that raise the arm in front, to the side and backward.','≈ 15 cm long','Abducts the arm',[
+ {k:'ant',n:'Anterior fibres',hi:'अग्र तंतु',d:'Flex and inwardly rotate the arm.',p:[1.9,14.1,.4],r:.25},{k:'lat',n:'Lateral fibres',hi:'पार्श्व तंतु',d:'Main driver of lifting the arm sideways.',p:[2.3,14.1,0],r:.25},{k:'post',n:'Posterior fibres',hi:'पश्च तंतु',d:'Extend and outwardly rotate the arm.',p:[1.9,14.1,-.4],r:.25}],
+ c=>{const m=c.M(MUS);pair(s=>ell(c.g,[1.98*s,13.95,0],[.42,.72,.46],m,[0,0,.2*s]))});
+mus('biceps','Biceps Brachii','द्विशिरस्क पेशी','Two-headed muscle on the front of the upper arm that bends the elbow and turns the forearm palm-up.','≈ 25–30 cm long','Elbow flexion, forearm supination',[
+ {k:'long',n:'Long head',hi:'दीर्घ सिर',d:'Passes over the shoulder joint through the groove of the humerus.',p:[2.0,13.2,.22],r:.2},{k:'short',n:'Short head',hi:'लघु सिर',d:'Attaches to the coracoid process of the scapula.',p:[2.05,12.2,.2],r:.2}],
+ c=>{const m=c.M(MUS);pair(s=>{ell(c.g,[2.02*s,12.5,.2],[.22,1.15,.22],m,[0,0,.1*s]);cyl(c.g,[2.1*s,11.4,.15],[2.2*s,10.7,.1],.1,.04,m)})});
+mus('rectus','Rectus Abdominis','गुदा उदर पेशी','Paired vertical "six-pack" muscle of the abdomen divided by tendon bands. It flexes the trunk and compresses the abdomen.','≈ 30 cm long','Trunk flexion; protects abdominal organs',[
+ {k:'bands',n:'Tendinous intersections',hi:'कंडरा पट्टियाँ',d:'Fibrous bands that create the segmented "six-pack" look.',p:[0,11.2,.92],r:.25}],
+ c=>{const m=c.M(MUS);pair(s=>{for(let i=0;i<4;i++)ell(c.g,[.34*s,12.3-i*.62,.86],[.3,.27,.12],m)})});
+mus('quadriceps','Quadriceps Femoris','चतुःशिरस्क पेशी','Four-part muscle at the front of the thigh and the largest, strongest muscle group in the body. It straightens the knee.','≈ 45 cm long','Knee extension; walking, climbing',[
+ {k:'rf',n:'Rectus femoris',hi:'रेक्टस फेमोरिस',d:'Crosses hip and knee; flexes hip and extends knee.',p:[.85,6.8,.55],r:.25},{k:'vl',n:'Vastus lateralis',hi:'वास्टस लेटरेलिस',d:'Outer thigh part, the largest of the four.',p:[1.3,6.6,.35],r:.25},{k:'vm',n:'Vastus medialis',hi:'वास्टस मीडियलिस',d:'Inner teardrop above the knee; stabilises the kneecap.',p:[.55,5.6,.4],r:.25}],
+ c=>{const m=c.M(MUS);pair(s=>{ell(c.g,[.9*s,6.7,.42],[.34,1.85,.3],m);ell(c.g,[1.2*s,6.5,.2],[.3,1.7,.3],m);ell(c.g,[.6*s,5.7,.3],[.26,1.0,.28],m)})});
+mus('gastrocnemius','Gastrocnemius','पिंडली पेशी','Two-headed calf muscle that forms the bulge of the lower leg and points the foot downward via the Achilles tendon.','≈ 30 cm long','Plantar flexion; running, jumping',[
+ {k:'med',n:'Medial head',hi:'मध्य सिर',d:'Inner calf head arising from the femur.',p:[.7,3.8,-.38],r:.22},{k:'lat',n:'Lateral head',hi:'पार्श्व सिर',d:'Outer calf head.',p:[1.15,3.8,-.38],r:.22}],
+ c=>{const m=c.M(MUS);pair(s=>{ell(c.g,[.78*s,3.9,-.3],[.24,.95,.26],m);ell(c.g,[1.12*s,3.9,-.28],[.22,.9,.24],m);cyl(c.g,[.95*s,2.9,-.25],[.95*s,1.0,-.15],.12,.07,m)})});
+mus('trapezius','Trapezius','ट्रेपेज़ियस','Large diamond-shaped muscle across the upper back and neck that raises, retracts and rotates the shoulder blades.','≈ 40 cm span','Shoulder blade control; head extension',[
+ {k:'up',n:'Upper fibres',hi:'ऊपरी तंतु',d:'Shrug the shoulders.',p:[.6,14.9,-.75],r:.25},{k:'low',n:'Lower fibres',hi:'निचले तंतु',d:'Depress the scapulae and help extend the spine.',p:[0,12.4,-.82],r:.25}],
+ c=>{const m=c.M(MUS);ell(c.g,[0,13.6,-.82],[1.35,1.7,.13],m);ell(c.g,[0,15.0,-.45],[.62,.55,.25],m)});
+mus('gluteus','Gluteus Maximus','ग्लूटियस मैक्सिमस','Largest muscle of the buttock. It extends and rotates the hip and keeps the trunk upright when standing and climbing.','≈ 20 × 15 cm','Hip extension; standing from sitting',[
+ {k:'ori',n:'Origin on sacrum & ilium',hi:'उद्गम',d:'Arises from the back of the pelvis and sacrum.',p:[.5,9.5,-.8],r:.25}],
+ c=>{const m=c.M(MUS);pair(s=>ell(c.g,[.72*s,8.9,-.7],[.62,.62,.3],m))});
+
+/* ---- Skeleton ---- */
+const BONE='#e3dcc6';
+function bone(id,name,hi,desc,size,weight,fn,parts,build,cut){def({id,name,hi,sys:'skeleton',color:BONE,desc,size,weight,fn,parts,build,cut:cut||false})}
+bone('skull','Skull','खोपड़ी','The bony framework of the head: 22 bones fused around the cranium that shelters the brain, plus the facial bones and the movable lower jaw.','≈ 18 cm long','≈ 0.7–1 kg','Protects brain; frames face, eyes, ears',[
+ {k:'front',n:'Frontal bone',hi:'ललाट अस्थि',d:'Forms the forehead and the roof of the eye sockets.',p:[0,17.1,.9],r:.25},{k:'par',n:'Parietal bones',hi:'पार्श्विका अस्थि',d:'Two large plates forming the roof and upper sides of the cranium.',p:[.55,17.2,-.1],r:.25},{k:'orb',n:'Orbits',hi:'नेत्र गुहा',d:'Eye sockets formed by seven bones.',p:[.38,16.6,.95],r:.18},{k:'mand',n:'Mandible',hi:'निचला जबड़ा',d:'The only movable skull bone; holds the lower teeth.',p:[0,15.85,.75],r:.25}],
+ c=>{const m=c.M(BONE,{r:.7});ell(c.g,[0,16.65,0],[.8,.95,.98],m);ell(c.g,[0,16.32,.5],[.4,.13,.4],m);
+  const d=c.M('#2b2b2b');pair(s=>ell(c.g,[.33*s,16.55,.9],[.12,.1,.1],d));ell(c.g,[0,16.32,.99],[.07,.17,.1],m);pair(s=>ell(c.g,[.045*s,16.2,1.06],[.032,.026,.03],d));
+  const mm=c.M(BONE,{r:.7});tor(c.g,[0,15.82,.4],.45,.07,mm,[Math.PI/2,0,0],[1,1.1,.95])});
+bone('spine','Vertebral Column','मेरुदंड','The flexible spine: 24 movable vertebrae (7 cervical, 12 thoracic, 5 lumbar) plus the sacrum and coccyx, cushioned by discs. It supports the body and shields the spinal cord.','≈ 70 cm long','≈ 1.5–2 kg','Support, movement, spinal cord protection',[
+ {k:'cerv',n:'Cervical (C1–C7)',hi:'ग्रीवा कशेरुकाएँ',d:'Seven neck vertebrae; C1 (atlas) holds the skull and C2 (axis) lets the head turn.',p:[0,15.3,-.42],r:.25},{k:'thor',n:'Thoracic (T1–T12)',hi:'वक्षीय कशेरुकाएँ',d:'Twelve vertebrae that each carry a pair of ribs.',p:[0,13.0,-.6],r:.25},{k:'lumb',n:'Lumbar (L1–L5)',hi:'कटि कशेरुकाएँ',d:'Five large vertebrae bearing most of the body\'s weight.',p:[0,10.5,-.5],r:.25},{k:'sac',n:'Sacrum & coccyx',hi:'त्रिकास्थि',d:'Fused vertebrae wedged into the pelvis.',p:[0,9.1,-.55],r:.25}],
+ c=>{const m=c.M(BONE,{r:.7}),dm=c.M('#8fb3c9',{r:.9});
+  const z=y=>y>14?-.42-(15.3-y)*0:y>11.5?-.5-(14.5-y)*.04:-.6+(11.5-y)*.07;
+  for(let i=0;i<24;i++){const t=i/23,y=15.2-t*5.7-(i>6?0:0),zz=-.42-Math.sin(t*Math.PI)*.2+(t>.7?(t-.7)*.4:0);const sz=.13+t*.1;
+   cyl(c.g,[0,y,zz],[0,y-.17,zz],sz,sz,m,12);box(c.g,[0,y-.05,zz-sz*1.1],[.05,.12,.16],m);if(i<23)cyl(c.g,[0,y-.17,zz],[0,y-.23,zz],sz*.85,sz*.85,dm,10)}
+  ell(c.g,[0,9.2,-.55],[.34,.55,.2],m,[.3,0,0]);ell(c.g,[0,8.55,-.45],[.1,.2,.08],m)});
+bone('ribcage','Rib Cage','पसलियों का पिंजर','Twelve pairs of curved ribs joined to the thoracic spine behind and (mostly) to the sternum in front. It shields heart and lungs and moves with every breath.','≈ 25 cm wide','≈ 1.2 kg','Protects thoracic organs; breathing mechanics',[
+ {k:'true',n:'True ribs (1–7)',hi:'सच्ची पसलियाँ',d:'Attach directly to the sternum by their own costal cartilage.',p:[1.0,13.6,.55],r:.3},{k:'false',n:'False ribs (8–10)',hi:'झूठी पसलियाँ',d:'Join the sternum indirectly via the cartilage above.',p:[1.2,12.2,.35],r:.3},{k:'float',n:'Floating ribs (11–12)',hi:'तैरती पसलियाँ',d:'Free at the front; protect the kidneys from behind.',p:[1.1,11.5,-.2],r:.3}],
+ c=>{const m=c.M(BONE,{r:.7});
+  for(let i=0;i<12;i++){const t=i/11,y=14.2-i*.26,sx=1.0+Math.sin(Math.min(1,t*1.15+.12)*Math.PI*.62)*.4-(i>9?.1:0),sz=.62+Math.sin(Math.min(1,t*1.15+.12)*Math.PI*.62)*.2;
+   const gap=i<7?.28:i<10?.55:1.1;const g=new THREE.TorusGeometry(1,.032+.012*(1-t),6,40,Math.PI*2-gap*2);g.rotateZ(-Math.PI/2+gap);g.rotateX(-Math.PI/2);g.scale(sx,1,sz);g.rotateX(.2);
+   const me=new THREE.Mesh(g,m);me.position.set(0,y,-.02);c.g.add(me)}
+  for(let i=0;i<7;i++){const y=14.0-i*.3;pair(s=>cyl(c.g,[.32*s,y-.08,.9-i*.012],[.18*s,y+.1,.9],.04,.04,c.M('#cfe0d9'),6))}});
+bone('sternum','Sternum','उरोस्थि','The flat "breastbone" in the middle of the chest, made of manubrium, body and xiphoid process. Seven pairs of ribs connect to it.','≈ 17 cm long','≈ 0.1 kg','Anchors ribs; protects heart',[
+ {k:'man',n:'Manubrium',hi:'मैन्यूब्रियम',d:'Upper wide part that meets the clavicles.',p:[0,14.2,.88],r:.2},{k:'body',n:'Body',hi:'मध्य भाग',d:'Long central part where most ribs attach.',p:[0,13.2,.92],r:.25},{k:'xiph',n:'Xiphoid process',hi:'ज़ाइफ़ॉइड प्रवर्ध',d:'Small cartilage-like tip at the bottom.',p:[0,12.2,.9],r:.15}],
+ c=>{const m=c.M(BONE,{r:.7});box(c.g,[0,14.25,.86],[.55,.5,.1],m,[.15,0,0]);box(c.g,[0,13.2,.92],[.34,1.5,.1],m,[.18,0,0]);ell(c.g,[0,12.2,.9],[.08,.2,.05],m)});
+bone('pelvis','Pelvis','श्रोणि','A bowl of fused bones (ilium, ischium, pubis) joined to the sacrum. It carries the weight of the upper body to the legs and cradles bladder and reproductive organs.','≈ 30 cm wide','≈ 1.5 kg','Weight transfer, organ support, hip sockets',[
+ {k:'ilium',n:'Ilium',hi:'इलियम',d:'Wide upper wing you feel at the hip.',p:[1.1,9.8,-.1],r:.25},{k:'isch',n:'Ischium',hi:'इस्कियम',d:'Lower back part you sit on.',p:[.8,8.4,-.35],r:.2},{k:'pubis',n:'Pubic symphysis',hi:'प्यूबिक सिम्फिसिस',d:'Cartilage joint joining the two pubic bones at the front.',p:[0,8.4,.6],r:.2},{k:'acet',n:'Acetabulum',hi:'एसिटाबुलम',d:'Hip socket that receives the head of the femur.',p:[.95,8.8,.05],r:.2}],
+ c=>{const m=c.M(BONE,{r:.7});pair(s=>{ell(c.g,[.98*s,9.55,-.1],[.18,.7,.78],m,[0,-.25*s,.25*s]);ell(c.g,[.75*s,8.45,-.3],[.2,.35,.25],m);cyl(c.g,[.65*s,8.7,.2],[.08*s,8.35,.62],.1,.08,m);tor(c.g,[.95*s,8.75,.05],.22,.05,m,[0,Math.PI/2,0])});
+  ell(c.g,[0,9.2,-.55],[.38,.55,.2],m,[.3,0,0])});
+bone('clavicle','Clavicle & Scapula','हँसली व स्कंधास्थि','The collarbones brace the shoulders away from the chest while the triangular shoulder blades glide over the back of the ribs, forming the shoulder girdle.','Clavicle ≈ 15 cm','≈ 0.3 kg total','Shoulder support and arm mobility',[
+ {k:'clav',n:'Clavicle',hi:'हँसली',d:'S-shaped strut between sternum and shoulder; most often fractured bone.',p:[1.0,14.55,.55],r:.2},{k:'scap',n:'Scapula',hi:'स्कंधास्थि',d:'Flat triangular blade with a socket (glenoid) for the arm.',p:[1.2,13.7,-.6],r:.3},{k:'acro',n:'Acromion',hi:'अंसकूट',d:'Bony tip of the shoulder where the clavicle meets the scapula.',p:[1.75,14.55,.0],r:.15}],
+ c=>{const m=c.M(BONE,{r:.7});pair(s=>{tube(c.g,[[.2*s,14.45,.7],[.8*s,14.65,.62],[1.4*s,14.6,.3],[1.8*s,14.5,.0]],.07,m,24,8);ell(c.g,[1.2*s,13.7,-.62],[.7,.9,.07],m,[0,.2*s,-.2*s]);ell(c.g,[1.8*s,14.3,-.05],[.12,.12,.12],m)})});
+bone('humerus','Humerus','प्रगंडास्थि','The long bone of the upper arm, from the shoulder\'s ball joint to the elbow hinge.','≈ 30 cm long','≈ 0.3 kg','Arm lever; muscle attachment',[
+ {k:'head',n:'Head',hi:'शीर्ष',d:'Rounded ball that fits the shoulder socket.',p:[1.85,14.2,0],r:.2},{k:'shaft',n:'Shaft',hi:'दंड',d:'Long central part housing marrow.',p:[2.0,12.8,0],r:.2},{k:'cond',n:'Condyles',hi:'अंत: अस्थि',d:'Lower end forming the elbow hinge.',p:[2.15,11.35,0],r:.2}],
+ c=>{const m=c.M(BONE,{r:.7});pair(s=>{cyl(c.g,[1.88*s,14.15,0],[2.14*s,11.45,0],.13,.1,m);ell(c.g,[1.85*s,14.2,0],[.2,.2,.2],m);ell(c.g,[2.15*s,11.35,0],[.18,.12,.14],m)})});
+bone('forearm','Radius & Ulna','त्रिज्या व अल्ना','The paired forearm bones: the ulna forms the elbow and the radius rotates around it to turn the palm up and down.','≈ 25 cm long','≈ 0.2 kg','Forearm rotation; wrist support',[
+ {k:'rad',n:'Radius',hi:'त्रिज्या',d:'Thumb-side bone; wide at the wrist.',p:[2.2,10.0,.08],r:.18},{k:'uln',n:'Ulna',hi:'अल्ना',d:'Little-finger-side bone; forms the elbow point (olecranon).',p:[2.2,10.0,-.1],r:.18}],
+ c=>{const m=c.M(BONE,{r:.7});pair(s=>{cyl(c.g,[2.14*s,11.25,.07],[2.34*s,8.75,.13],.07,.06,m,10);cyl(c.g,[2.16*s,11.35,-.08],[2.33*s,8.8,-.07],.07,.045,m,10)})});
+bone('femur','Femur','जाँघ की हड्डी','The thigh bone — the longest, heaviest and strongest bone of the body. Its ball-shaped head fits the hip socket.','≈ 48 cm long (≈ ¼ of height)','≈ 0.5 kg','Weight bearing; walking, running',[
+ {k:'head',n:'Head & neck',hi:'शीर्ष व ग्रीवा',d:'Ball and angled neck; a common site of hip fracture.',p:[.55,8.7,0],r:.2},{k:'troch',n:'Greater trochanter',hi:'वृहत् ट्रोकैंटर',d:'Bony bump where hip muscles attach.',p:[1.0,8.55,-.05],r:.2},{k:'shaft',n:'Shaft',hi:'दंड',d:'Strong, slightly bowed central part.',p:[.85,6.7,.1],r:.2},{k:'cond',n:'Condyles',hi:'अंत: अस्थि',d:'Rounded lower ends forming the knee.',p:[.9,4.8,.1],r:.2}],
+ c=>{const m=c.M(BONE,{r:.7});pair(s=>{cyl(c.g,[.85*s,8.4,0],[.9*s,4.9,.1],.17,.15,m,12);cyl(c.g,[.6*s,8.75,0],[.9*s,8.35,0],.1,.13,m);ell(c.g,[.52*s,8.78,.0],[.22,.22,.22],m);ell(c.g,[.93*s,4.75,.08],[.23,.16,.2],m)})});
+bone('tibia','Tibia & Fibula','टिबिया व फिबुला','The shin bones: the thick tibia bears the body\'s weight, while the slender fibula on the outside steadies the ankle.','Tibia ≈ 36 cm','≈ 0.5 kg','Weight bearing; ankle stability',[
+ {k:'tib',n:'Tibia',hi:'टिबिया',d:'Main weight-bearing shin bone.',p:[.9,2.9,.12],r:.2},{k:'fib',n:'Fibula',hi:'फिबुला',d:'Thin lateral bone; muscle attachment and ankle stability.',p:[1.2,2.9,.05],r:.2},{k:'mall',n:'Malleoli',hi:'टखने की गाँठ',d:'Bony bumps on both sides of the ankle.',p:[.95,.95,.05],r:.15},{k:'pat',n:'Patella',hi:'घुटने की टोपी',d:'Kneecap, the largest sesamoid bone.',p:[.9,4.75,.45],r:.15}],
+ c=>{const m=c.M(BONE,{r:.7});pair(s=>{cyl(c.g,[.9*s,4.6,.1],[.93*s,1.0,.04],.14,.09,m,12);cyl(c.g,[1.2*s,4.5,.0],[1.1*s,.95,-.02],.05,.05,m,8);ell(c.g,[.9*s,4.78,.45],[.18,.2,.1],m)})});
+
+/* ===== Heart & Vessels, Lungs & Airway ===== */
+const ART='#d7263d',VEIN='#3b6fd4',MYO='#a52f43';
+let _s=7;const rnd=()=>(_s=(_s*16807)%2147483647)/2147483647;
+
+def({id:'heart',name:'Heart',hi:'हृदय',sys:'heart',color:'#c43b4f',cut:'z',
+ desc:'A fist-sized muscular pump with four chambers. The right side sends oxygen-poor blood to the lungs; the left side sends oxygen-rich blood to the whole body. It beats about 100,000 times a day.',
+ size:'≈ 12 cm long × 9 cm wide',weight:'≈ 250–350 g',fn:'Pumps ≈ 5 L of blood per minute',
+ parts:[
+  {k:'ra',n:'Right atrium',hi:'दायाँ अलिंद',d:'Receives oxygen-poor blood from the body through the superior and inferior vena cava. Contains the sinoatrial (SA) node, the heart\'s natural pacemaker.',p:[-.3,.22,0],r:.24},
+  {k:'rv',n:'Right ventricle',hi:'दायाँ निलय',d:'Pumps blood through the pulmonary valve into the pulmonary artery to the lungs.',p:[-.12,-.15,.07],r:.28},
+  {k:'la',n:'Left atrium',hi:'बायाँ अलिंद',d:'Receives oxygen-rich blood from the lungs via four pulmonary veins.',p:[.25,.27,-.04],r:.22},
+  {k:'lv',n:'Left ventricle',hi:'बायाँ निलय',d:'The strongest chamber, with the thickest wall. Pumps oxygen-rich blood through the aortic valve to the entire body.',p:[.18,-.12,0],r:.32},
+  {k:'ao',n:'Aorta',hi:'महाधमनी',d:'The great artery leaving the left ventricle; every systemic artery branches from it.',p:[.02,.66,.0],r:.2},
+  {k:'mit',n:'Mitral valve',hi:'मिट्रल वाल्व',d:'Two-flap (bicuspid) valve between left atrium and left ventricle; prevents back-flow into the lungs.',p:[.2,.08,-.02],r:.16},
+  {k:'tri',n:'Tricuspid valve',hi:'ट्राइकस्पिड वाल्व',d:'Three-flap valve between right atrium and right ventricle.',p:[-.22,.04,.03],r:.16},
+  {k:'sep',n:'Interventricular septum',hi:'अंतरानिलय पट',d:'Muscular wall separating the left and right ventricles.',p:[.03,-.2,.02],r:.12}],
+ build(c){const h=new THREE.Group();h.position.set(.35,12.9,.25);h.rotation.z=.5;c.g.add(h);c.o.space=h;
+  const my=c.M(MYO,{r:.5}),wall=c.IM('#8a2234'),blue=c.IM('#4a78d6',{r:.35}),red=c.IM('#ef4444',{r:.35}),white=c.IM('#f3e9d2');
+  ell(h,[0,0,0],[.52,.66,.46],my);ell(h,[-.34,.3,-.06],[.2,.2,.2],my);ell(h,[.26,.36,-.1],[.2,.22,.2],my);
+  ell(h,[.02,.7,0],[.11,.3,.11],c.M(ART));cyl(h,[-.05,.55,.12],[-.1,.78,.22],.09,.09,c.M(VEIN));tube(h,[[-.25,.45,.05],[-.3,.7,.0],[-.3,.95,-.05]],.09,c.M(VEIN),12,8);
+  tube(h,[[.03,.5,.4],[.1,.15,.43],[.2,-.3,.38],[.22,-.5,.3]],.025,c.M('#f1c40f'),16,6);tube(h,[[-.15,.4,.35],[-.4,.1,.3],[-.4,-.15,.25]],.022,c.M('#f1c40f'),16,6);
+  const ih=new THREE.Group();ih.position.copy(h.position);ih.rotation.copy(h.rotation);c.inner.add(ih);
+  ell(ih,[0,0,0],[.47,.6,.41],wall);
+  ell(ih,[-.3,.22,0],[.22,.22,.22],blue);ell(ih,[-.12,-.14,.07],[.25,.34,.18],blue);ell(ih,[.25,.26,-.04],[.2,.2,.2],red);ell(ih,[.18,-.1,0],[.27,.4,.22],red);
+  ell(ih,[.0,-.12,0],[.05,.45,.3],c.IM('#d98597'));
+  [[.2,.08,-.02],[-.22,.04,.03]].forEach(v=>tor(ih,v,.12,.025,white,[0,0,0]))}});
+
+function vessel(id,name,hi,sys,col,desc,size,fn,parts,paths,r,rfn){def({id,name,hi,sys,color:col,desc,size,weight:'—',fn,parts,
+ build(c){const m=c.M(col,{r:.4});paths.forEach(p=>tube(c.g,p,r,m,p.length*14,10,rfn))}})}
+vessel('aorta','Aorta','महाधमनी','heart',ART,'The body\'s largest artery, ≈ 2.5–3 cm wide at its start. It rises from the left ventricle, arches over the left lung, and runs down beside the spine, supplying every artery.','≈ 30–40 cm long','Delivers oxygen-rich blood to the body',[
+ {k:'asc',n:'Ascending aorta',hi:'आरोही महाधमनी',d:'First part; gives off the coronary arteries that feed the heart muscle.',p:[.25,13.55,.12],r:.2},{k:'arch',n:'Aortic arch',hi:'महाधमनी चाप',d:'Curved part giving branches to the head and arms.',p:[.05,14.55,-.1],r:.2},{k:'desc',n:'Descending (thoracic) aorta',hi:'अवरोही महाधमनी',d:'Runs down the chest beside the spine.',p:[.38,13.0,-.48],r:.2},{k:'abd',n:'Abdominal aorta',hi:'उदरीय महाधमनी',d:'Feeds gut, kidneys and pelvis, then divides into the iliac arteries.',p:[.3,10.5,-.45],r:.2}],
+ [[[.25,13.25,.12],[.22,13.9,.12],[.1,14.4,.0],[-.05,14.6,-.15],[.25,14.3,-.4],[.38,13.5,-.48],[.38,12.0,-.48],[.3,10.5,-.45],[.2,9.4,-.4]]],.17,t=>1-t*.38);
+vessel('vcava','Vena Cava','महाशिरा','heart',VEIN,'The two largest veins. The superior vena cava drains the head, neck and arms; the inferior vena cava drains the trunk and legs. Both empty into the right atrium.','SVC ≈ 7 cm, IVC ≈ 22 cm','Returns oxygen-poor blood to the heart',[
+ {k:'svc',n:'Superior vena cava',hi:'ऊर्ध्व महाशिरा',d:'Short wide vein behind the right edge of the sternum.',p:[-.25,14.3,.1],r:.2},{k:'ivc',n:'Inferior vena cava',hi:'अधो महाशिरा',d:'Runs up the right side of the spine, through the liver groove and diaphragm.',p:[-.2,10.5,-.35],r:.2}],
+ [[[-.12,15.0,.05],[-.18,14.3,.05],[-.25,13.6,.15],[-.3,13.25,.2]],[[-.3,12.55,.1],[-.2,11.6,-.15],[-.18,10.4,-.35],[-.2,9.4,-.4]]],.15);
+vessel('pulm','Pulmonary Vessels','फुफ्फुस वाहिकाएँ','heart','#7b5cc4','The pulmonary trunk leaves the right ventricle and splits into right and left pulmonary arteries that carry oxygen-poor blood to the lungs; pulmonary veins bring oxygenated blood back to the left atrium.','Trunk ≈ 5 cm long','Connects heart and lungs (pulmonary circulation)',[
+ {k:'trunk',n:'Pulmonary trunk',hi:'फुफ्फुसीय ट्रंक',d:'Wide artery rising from the right ventricle.',p:[.1,13.6,.38],r:.2},{k:'rpa',n:'Right pulmonary artery',hi:'दायीं फुफ्फुस धमनी',d:'Passes behind the aorta to the right lung.',p:[-.5,13.7,.12],r:.2},{k:'lpa',n:'Left pulmonary artery',hi:'बायीं फुफ्फुस धमनी',d:'Arches over the left main bronchus to the left lung.',p:[.65,13.7,.15],r:.2}],
+ [[[.12,13.35,.42],[.1,13.7,.36],[.0,13.85,.2]],[[0,13.85,.2],[-.4,13.8,.12],[-.8,13.5,.1]],[[0,13.85,.2],[.4,13.85,.15],[.8,13.55,.1]]],.1);
+vessel('carotid','Carotid & Subclavian Arteries','ग्रीवा व अवजत्रुक धमनियाँ','heart',ART,'The common carotids run up each side of the neck to supply the brain and face; the subclavian arteries pass beneath the collarbones and continue as the brachial arteries of the arms.','Carotid ≈ 20 cm','Blood to head, neck and arms',[
+ {k:'cca',n:'Common carotid artery',hi:'सामान्य ग्रीवा धमनी',d:'Pulse can be felt at the side of the neck.',p:[.3,15.6,.15],r:.2},{k:'sub',n:'Subclavian artery',hi:'अवजत्रुक धमनी',d:'Arches over the first rib toward the armpit.',p:[1.0,14.7,.05],r:.2},{k:'bra',n:'Brachial artery',hi:'प्रगंडीय धमनी',d:'Main artery of the upper arm; used for blood pressure.',p:[2.05,12.8,.12],r:.2}],
+ [1,-1].flatMap(s=>[[[s*.2,14.5,0],[s*.28,15.2,.12],[s*.35,15.9,.18],[s*.4,16.4,.32]],[[s*.3,14.5,.0],[s*1.0,14.75,.05],[s*1.7,14.4,.05],[s*2.05,13.0,.1],[s*2.15,11.3,.1],[s*2.28,9.4,.15]]]),.055);
+vessel('legart','Iliac & Femoral Arteries','श्रोणि व ऊरु धमनियाँ','heart',ART,'The abdominal aorta splits into the common iliac arteries, which continue as the femoral arteries down the thighs and become the popliteal and tibial arteries below the knee.','≈ 90 cm each side','Blood to pelvis and legs',[
+ {k:'ili',n:'Common iliac artery',hi:'सामान्य श्रोणि धमनी',d:'Branches of the aortic fork.',p:[.45,9.1,-.2],r:.2},{k:'fem',n:'Femoral artery',hi:'ऊरु धमनी',d:'Main thigh artery; pulse in the groin.',p:[.78,7.0,.37],r:.2},{k:'pop',n:'Popliteal artery',hi:'पोप्लिटियल धमनी',d:'Passes behind the knee.',p:[.85,4.9,.1],r:.2}],
+ [1,-1].map(s=>[[.2*s*0+.2,9.4,-.4],[s*.55,8.9,-.05],[s*.75,8.3,.2],[s*.8,7.0,.38],[s*.82,5.2,.12],[s*.88,3.4,.2],[s*.9,1.0,.1]]),.07);
+vessel('veins','Jugular & Limb Veins','जुगुलर व अंग शिराएँ','heart',VEIN,'Thin-walled veins with one-way valves return blood toward the heart: jugular veins from the head, brachial veins from the arms, and iliac and femoral veins from the legs. Muscle contraction squeezes blood upward.','Femoral vein ≈ 1 cm wide','Return of blood; valves prevent backflow',[
+ {k:'jug',n:'Internal jugular vein',hi:'आंतरिक ग्रीवा शिरा',d:'Drains the brain and face.',p:[-.5,15.5,.15],r:.2},{k:'fv',n:'Femoral vein',hi:'ऊरु शिरा',d:'Runs alongside the femoral artery.',p:[-.7,7.0,.33],r:.2}],
+ [1,-1].flatMap(s=>[[[s*.42,16.2,.12],[s*.38,15.3,.14],[s*.2,14.55,.2]],[[s*.9,14.7,.1],[s*1.7,14.35,.1],[s*2.0,13.0,.05],[s*2.12,11.3,.04],[s*2.22,9.4,.1]],[[s*.2*0-.2,9.4,-.38],[s*.62,8.9,-.02],[s*.7,8.3,.2],[s*.72,7.0,.33],[s*.75,5.2,.1],[s*.82,3.4,.2],[s*.84,1.0,.12]]]),.045);
+
+/* ---- Airway & lungs ---- */
+const AIRW='#9cc7e0';
+def({id:'trachea',name:'Trachea',hi:'श्वास नली',sys:'lungs',color:AIRW,
+ desc:'The windpipe: a flexible tube reinforced by 16–20 C-shaped cartilage rings that keeps the airway open. Its lining traps dust with mucus and sweeps it up with cilia.',size:'≈ 11 cm × 2 cm',weight:'≈ 10 g',fn:'Carries air between larynx and bronchi',
+ parts:[{k:'ring',n:'Cartilage rings',hi:'उपास्थि वलय',d:'C-shaped hyaline cartilage rings, open at the back toward the esophagus.',p:[0,14.9,.1],r:.25},{k:'larynx',n:'Larynx junction',hi:'स्वरयंत्र जोड़',d:'The voice box sits on top of the trachea.',p:[0,15.45,.1],r:.2},{k:'carina',n:'Carina',hi:'कैरिना',d:'Ridge where the trachea divides into the two main bronchi.',p:[0,13.85,0],r:.15}],
+ build(c){const m=c.M(AIRW,{a:.85}),rm=c.M('#dbeaf3');tube(c.g,[[0,15.45,.12],[0,14.7,.06],[0,13.9,-.0]],.2,m,20,14);
+  for(let i=0;i<14;i++){const y=15.3-i*.105,z=.12-(15.45-y)*.075;tor(c.g,[0,y,z],.21,.025,rm,[Math.PI/2,0,0])}
+  ell(c.g,[0,15.6,.14],[.28,.2,.26],c.M('#c9d6de'))}});
+def({id:'bronchi',name:'Bronchi',hi:'श्वसनी',sys:'lungs',color:AIRW,
+ desc:'The trachea divides into right and left main bronchi that branch repeatedly (the "bronchial tree") into ever-finer airways down to the bronchioles. The right bronchus is wider and more vertical.',size:'Main bronchus ≈ 5 cm',weight:'≈ 15 g',fn:'Conduct air into each lung',
+ parts:[{k:'rb',n:'Right main bronchus',hi:'दायीं मुख्य श्वसनी',d:'Shorter, wider, steeper; inhaled objects more often lodge here.',p:[-.3,13.7,0],r:.2},{k:'lb',n:'Left main bronchus',hi:'बायीं मुख्य श्वसनी',d:'Longer and more horizontal, passing under the aortic arch.',p:[.4,13.65,0],r:.2},{k:'lob',n:'Lobar bronchi',hi:'पालि श्वसनी',d:'Three branches on the right, two on the left, one per lobe.',p:[-.6,13.3,.0],r:.2}],
+ build(c){const m=c.M(AIRW,{a:.9});_s=11;
+  function br(p,d,len,r,dep){if(dep<0||len<.07)return;const e=p.clone().addScaledVector(d,len);cyl(c.g,[p.x,p.y,p.z],[e.x,e.y,e.z],r,r*.82,m,8);
+   for(let k=0;k<2;k++){const nd=d.clone().add(V((rnd()-.5)*1.1,(rnd()-.55)*1.0,(rnd()-.5)*1.0)).normalize();br(e,nd,len*.72,r*.74,dep-1)}}
+  pair(s=>{tube(c.g,[[0,13.9,0],[.18*s,13.8,0],[.45*s,13.55,.0],[.62*s,13.3,.0]],.12,m,14,10);
+   _s=5+s*3;br(V(.6*s,13.3,0),V(.35*s,-.9,.1).normalize(),.55,.085,3);br(V(.5*s,13.5,0),V(.25*s,.7,0).normalize(),.5,.075,3);if(s<0)br(V(.55*s,13.4,.05),V(.9*s,-.1,.4).normalize(),.4,.07,2)})}});
+
+function lung(side){const s=side==='r'?-1:1,L=side==='r';
+ def({id:'lung-'+side,name:(L?'Right':'Left')+' Lung',hi:(L?'दायाँ':'बायाँ')+' फेफड़ा',sys:'lungs',color:'#e7a1ac',cut:'z',
+  desc:L?'The larger right lung has three lobes (upper, middle, lower) separated by two fissures. Spongy tissue holds about 300 million air sacs (alveoli) where oxygen enters and CO₂ leaves the blood.':'The left lung has two lobes (upper, lower) and a notch for the heart (cardiac notch); its upper lobe has a tongue-like lingula. It is slightly smaller than the right lung.',
+  size:'≈ 25 cm tall',weight:L?'≈ 620 g':'≈ 560 g',fn:'Gas exchange: oxygen in, carbon dioxide out',
+  parts:L?[{k:'up',n:'Upper lobe',hi:'ऊपरी पालि',d:'Reaches the apex above the clavicle.',p:[-.8,13.6,.1],r:.35},{k:'mid',n:'Middle lobe',hi:'मध्य पालि',d:'Small wedge lobe at the front, unique to the right lung.',p:[-.9,12.7,.3],r:.3},{k:'low',n:'Lower lobe',hi:'निचली पालि',d:'Largest lobe, resting on the diaphragm.',p:[-.8,12.2,-.15],r:.35},{k:'hil',n:'Hilum',hi:'फुफ्फुस द्वार',d:'Doorway where bronchus, arteries and veins enter.',p:[-.45,13.3,.0],r:.2},{k:'alv',n:'Alveoli',hi:'वायुकोष',d:'Microscopic air sacs with thin walls surrounded by capillaries.',p:[-1.0,12.8,-.1],r:.2}]
+   :[{k:'up',n:'Upper lobe',hi:'ऊपरी पालि',d:'Includes the lingula.',p:[.8,13.5,.1],r:.35},{k:'ling',n:'Lingula',hi:'लिंगुला',d:'Tongue-shaped part corresponding to the right middle lobe.',p:[.62,12.6,.3],r:.25},{k:'low',n:'Lower lobe',hi:'निचली पालि',d:'Rests on the diaphragm behind the heart.',p:[.85,12.2,-.12],r:.35},{k:'notch',n:'Cardiac notch',hi:'हृदय खाँचा',d:'Concavity where the heart touches the chest wall.',p:[.4,12.7,.4],r:.2},{k:'hil',n:'Hilum',hi:'फुफ्फुस द्वार',d:'Entry point for bronchus and vessels.',p:[.45,13.3,.0],r:.2}],
+  build(c){const m=c.M('#e8a3ae',{r:.7}),inm=c.IM('#bcd6e6'),al=c.IM('#f08aa0');
+   if(L){bumpEll(c.g,[-.86,13.4,.05],[.6,.7,.55],m,.012,9);bumpEll(c.g,[-.88,12.72,.22],[.58,.4,.42],m,.012,9,0,1);bumpEll(c.g,[-.86,12.35,-.12],[.64,.75,.62],m,.012,9,0,2)}
+   else{bumpEll(c.g,[.8,13.3,.05],[.5,.85,.5],m,.012,9);bumpEll(c.g,[.62,12.55,.3],[.38,.42,.28],m,.012,9,0,1);bumpEll(c.g,[.86,12.35,-.1],[.55,.8,.6],m,.012,9,0,2)}
+   _s=21+(L?0:9);
+   function br(p,d,len,r,dep){if(dep<0)return;const e=p.clone().addScaledVector(d,len);cyl(c.inner,[p.x,p.y,p.z],[e.x,e.y,e.z],r,r*.8,inm,7);
+    if(dep===0)for(let i=0;i<4;i++)ell(c.inner,[e.x+(rnd()-.5)*.14,e.y+(rnd()-.5)*.14,e.z+(rnd()-.5)*.14],[.045,.045,.045],al);
+    for(let k=0;k<2;k++)br(e,d.clone().add(V((rnd()-.5)*1.2,(rnd()-.5)*1.1,(rnd()-.5)*1.2)).normalize(),len*.74,r*.76,dep-1)}
+   br(V(.45*s,13.3,0),V(.3*s,-.75,.05).normalize(),.6,.07,4);br(V(.45*s,13.35,0),V(.5*s,.6,.05).normalize(),.5,.06,4)}})}
+lung('r');lung('l');
+def({id:'diaphragm',name:'Diaphragm',hi:'डायाफ्राम',sys:'lungs',color:'#c7766a',
+ desc:'A dome-shaped sheet of muscle and tendon separating chest from abdomen. When it contracts it flattens and pulls air into the lungs; relaxing pushes air out. Hiccups are spasms of the diaphragm.',size:'≈ 30 cm wide',weight:'≈ 150 g',fn:'Main muscle of breathing',
+ parts:[{k:'rd',n:'Right dome',hi:'दायाँ गुंबद',d:'Sits higher because of the liver beneath it.',p:[-.7,11.95,0],r:.3},{k:'ld',n:'Left dome',hi:'बायाँ गुंबद',d:'Rests under the heart and stomach.',p:[.7,11.8,0],r:.3},{k:'ct',n:'Central tendon',hi:'केंद्रीय कंडरा',d:'Strong fibrous centre where muscle fibres converge.',p:[0,12.0,.15],r:.25},{k:'cru',n:'Crura',hi:'क्रूरा',d:'Muscle pillars attaching to the lumbar spine; the aorta and esophagus pass through.',p:[0,11.1,-.45],r:.2}],
+ build(c){const g=new THREE.SphereGeometry(1,40,14,0,Math.PI*2,0,Math.PI/2);const me=new THREE.Mesh(g,c.M('#c97b70',{a:.82,r:.7}));me.scale.set(1.5,.85,.95);me.position.set(0,11.3,0);c.g.add(me);
+  tor(c.g,[0,11.32,0],1,.05,c.M('#a65a50'),[Math.PI/2,0,0],[1.5,.95,1]);cyl(c.g,[0,11.2,-.45],[0,10.4,-.5],.08,.12,c.M('#a65a50'))}});
+
+/* ===== Digestion, Kidneys & Bladder, Glands, Reproductive ===== */
+function simple(o,build){def(Object.assign({weight:'—'},o,{build}))}
+simple({id:'esophagus',name:'Esophagus',hi:'ग्रासनली',sys:'digestion',color:'#d98b7a',
+ desc:'A muscular tube that pushes swallowed food to the stomach with waves of contraction called peristalsis. It passes behind the trachea and through the diaphragm.',size:'≈ 25 cm × 2 cm',weight:'≈ 40 g',fn:'Transports food from throat to stomach',
+ parts:[{k:'upper',n:'Upper sphincter',hi:'ऊपरी अवरोधिनी',d:'Opens during swallowing and closes to stop air entering.',p:[0,15.3,-.05],r:.18},{k:'lower',n:'Lower esophageal sphincter',hi:'निचली अवरोधिनी',d:'Valve at the stomach entry that prevents acid reflux.',p:[.35,11.7,.1],r:.18}]},
+ c=>{tube(c.g,[[0,15.35,-.02],[0,14.0,-.17],[.04,12.5,-.13],[.2,11.9,-.02],[.4,11.7,.12]],.11,c.M('#d98b7a'),40,10)});
+simple({id:'stomach',name:'Stomach',hi:'आमाशय',sys:'digestion',color:'#e58f84',cut:'z',
+ desc:'A J-shaped muscular sac that stores food, churns it with acid and enzymes into chyme, and releases it gradually to the small intestine. Its wall has rugae folds and three muscle layers.',size:'≈ 25 cm long; holds ≈ 1–1.5 L',weight:'≈ 150 g (empty)',fn:'Mechanical and chemical digestion',
+ parts:[{k:'card',n:'Cardia',hi:'कार्डिया',d:'Entry from the esophagus.',p:[.42,11.6,.12],r:.15},{k:'fund',n:'Fundus',hi:'फंडस',d:'Dome above the cardia; collects swallowed gas and food.',p:[.65,11.3,.2],r:.25},{k:'body',n:'Body',hi:'आमाशय काय',d:'Main central part where most digestion occurs.',p:[.85,10.6,.3],r:.28},{k:'ant',n:'Antrum',hi:'एंट्रम',d:'Lower part that grinds food before release.',p:[.35,9.95,.42],r:.25},{k:'pyl',n:'Pylorus',hi:'पायलोरस',d:'Muscular valve into the duodenum.',p:[-.25,10.05,.45],r:.15},{k:'rug',n:'Rugae',hi:'वलन',d:'Folds of the inner lining that let the stomach expand.',p:[.8,10.4,.3],r:.2}]},
+ c=>{const m=c.M('#e58f84',{r:.6}),im=c.IM('#f6b9a8'),fold=c.IM('#e98a86');
+  ell(c.g,[.62,11.25,.2],[.46,.45,.38],m);tube(c.g,[[.65,11.0,.2],[.88,10.5,.3],[.62,9.98,.42],[.05,9.9,.45],[-.2,10.05,.46]],.36,m,40,14,t=>1-t*.45);
+  tor(c.g,[-.27,10.06,.46],.12,.06,c.M('#c9695f'),[0,Math.PI/2,0]);
+  ell(c.inner,[.62,11.25,.2],[.38,.37,.3],im);tube(c.inner,[[.65,11.0,.2],[.88,10.5,.3],[.62,9.98,.42],[.05,9.9,.45],[-.2,10.05,.46]],.29,im,40,12,t=>1-t*.45);
+  for(let i=0;i<9;i++){const t=i/8;ell(c.inner,[.7+Math.sin(t*3)*.15,11.1-t*1.0,.15+t*.15],[.22,.04,.05],fold,[0,0,t*1.4-.4])}});
+simple({id:'liver',name:'Liver',hi:'यकृत',sys:'digestion',color:'#8b3a2f',cut:'z',
+ desc:'The largest internal organ and a chemical factory: it makes bile, stores glycogen, filters toxins and blood, and produces clotting proteins. It can regenerate from as little as a quarter of its tissue.',size:'≈ 15 cm wide × 8 cm',weight:'≈ 1.4–1.6 kg',fn:'Metabolism, detoxification, bile production',
+ parts:[{k:'rl',n:'Right lobe',hi:'दायाँ पालि',d:'The larger lobe, under the right ribs.',p:[-.85,11.1,.3],r:.4},{k:'ll',n:'Left lobe',hi:'बायाँ पालि',d:'Smaller lobe stretching across the midline.',p:[.2,11.0,.45],r:.3},{k:'fal',n:'Falciform ligament',hi:'फैल्सीफॉर्म स्नायु',d:'Fold attaching the liver to the front abdominal wall and separating the lobes.',p:[-.2,11.3,.6],r:.18},{k:'port',n:'Portal vein',hi:'यकृत निवाहिका शिरा',d:'Carries nutrient-rich blood from the gut to the liver.',p:[-.4,10.7,.2],r:.15}]},
+ c=>{const m=c.M('#8b3a2f',{r:.45}),im=c.IM('#a64a3b');ell(c.g,[-.7,11.15,.3],[1.0,.58,.55],m,[0,0,.12]);ell(c.g,[.25,11.0,.4],[.65,.4,.4],m,[0,0,-.15]);
+  ell(c.inner,[-.7,11.15,.3],[.9,.5,.45],im,[0,0,.12]);for(let i=0;i<6;i++){const a=i*1.05;tube(c.inner,[[-.7+Math.cos(a)*.1,11.15,.3],[-.7+Math.cos(a)*.4,11.15+Math.sin(a)*.2,.3],[-.7+Math.cos(a)*.7,11.15+Math.sin(a)*.3,.3]],.03,c.IM(i%2?'#4a78d6':'#d7263d'),8,6)}
+  tube(c.g,[[-.35,10.6,.2],[-.3,10.3,.1],[-.2,10.0,.05]],.07,c.M('#7b5cc4'),10,8)});
+simple({id:'gallbladder',name:'Gallbladder',hi:'पित्ताशय',sys:'digestion',color:'#4a8f3d',
+ desc:'A small pear-shaped sac tucked under the liver that stores and concentrates bile, releasing it into the duodenum to digest fats.',size:'≈ 8 × 4 cm',weight:'≈ 30 g (holds 30–50 mL)',fn:'Stores bile',
+ parts:[{k:'fund',n:'Fundus',hi:'फंडस',d:'Rounded tip that projects past the liver edge.',p:[-.5,10.2,.65],r:.12},{k:'cyst',n:'Cystic duct',hi:'सिस्टिक नलिका',d:'Narrow duct that joins the bile duct.',p:[-.4,10.55,.4],r:.1}]},
+ c=>{const m=c.M('#4a8f3d',{r:.4});ell(c.g,[-.5,10.35,.58],[.14,.3,.14],m,[0,0,.5]);tube(c.g,[[-.46,10.6,.45],[-.4,10.7,.3],[-.3,10.5,.15],[-.2,10.2,.05]],.035,m,10,6)});
+simple({id:'pancreas',name:'Pancreas',hi:'अग्न्याशय',sys:'digestion',color:'#e6c27a',
+ desc:'A long gland behind the stomach. Its exocrine part makes digestive enzymes; its islets of Langerhans release insulin and glucagon to control blood sugar.',size:'≈ 15 cm long',weight:'≈ 80–100 g',fn:'Digestive enzymes and blood sugar hormones',
+ parts:[{k:'head',n:'Head',hi:'शीर्ष',d:'Nestled in the C-curve of the duodenum.',p:[-.55,10.15,.0],r:.2},{k:'body',n:'Body',hi:'काय',d:'Central part behind the stomach.',p:[.05,10.4,-.1],r:.2},{k:'tail',n:'Tail',hi:'पुच्छ',d:'Tip reaching the spleen.',p:[.85,10.65,-.2],r:.18}]},
+ c=>{tube(c.g,[[-.6,10.1,.02],[-.2,10.3,-.02],[.3,10.5,-.1],[.9,10.7,-.2]],.14,c.M('#e6c27a',{r:.8}),24,10,t=>1-t*.6);ell(c.g,[-.62,10.05,.02],[.2,.22,.18],c.M('#e6c27a',{r:.8}))});
+simple({id:'small-int',name:'Small Intestine',hi:'छोटी आँत',sys:'digestion',color:'#e8a77a',cut:'z',
+ desc:'A coiled tube in three parts — duodenum, jejunum and ileum. Finger-like villi on its lining give it a surface area of roughly a tennis court, absorbing most nutrients.',size:'≈ 6 m long × 2.5 cm',weight:'≈ 1 kg',fn:'Chemical digestion and nutrient absorption',
+ parts:[{k:'duo',n:'Duodenum',hi:'ग्रहणी',d:'First C-shaped 25 cm where bile and pancreatic juice enter.',p:[-.5,9.95,.2],r:.2},{k:'jej',n:'Jejunum',hi:'मध्यांत्र',d:'Middle part; main site of absorption.',p:[.5,9.5,.4],r:.25},{k:'ile',n:'Ileum',hi:'शेषांत्र',d:'Last part that absorbs vitamin B12 and bile salts.',p:[-.3,8.8,.35],r:.25},{k:'vil',n:'Villi',hi:'रसांकुर',d:'Microscopic finger-like projections lining the wall.',p:[0,9.3,.4],r:.2}]},
+ c=>{const m=c.M('#e8a77a',{r:.6}),im=c.IM('#f2c3a4'),vi=c.IM('#f08a8a');const pts=[];
+  for(let i=0;i<=90;i++){const u=i/90*6,r=Math.min(5,Math.floor(u)),f=u-r,x=((r%2)?1-f:f)*1.7-.85;pts.push([x,10.0-u*.2+Math.sin(f*Math.PI)*.04,.35+Math.sin(u*5)*.17])}
+  tube(c.g,pts,.11,m,360,10);tube(c.inner,pts,.085,im,360,8);
+  for(let i=0;i<60;i++){const p=pts[Math.floor(i*1.45)];ell(c.inner,[p[0],p[1]+.05,p[2]],[.03,.03,.03],vi)}});
+simple({id:'large-int',name:'Large Intestine',hi:'बड़ी आँत',sys:'digestion',color:'#c97b5a',
+ desc:'The colon frames the small intestine. It absorbs water and salts, hosts trillions of gut bacteria and compacts waste into stool for the rectum.',size:'≈ 1.5 m long × 6 cm',weight:'≈ 0.5 kg',fn:'Water absorption; stool formation',
+ parts:[{k:'cec',n:'Cecum & appendix',hi:'अंधांत्र व परिशेषिका',d:'Pouch where the ileum joins; the appendix hangs from it.',p:[-.95,8.9,.4],r:.2},{k:'asc',n:'Ascending colon',hi:'आरोही बृहदांत्र',d:'Rises up the right side.',p:[-1.0,9.7,.35],r:.2},{k:'tra',n:'Transverse colon',hi:'अनुप्रस्थ बृहदांत्र',d:'Crosses the abdomen below the stomach.',p:[0,10.6,.5],r:.2},{k:'des',n:'Descending colon',hi:'अवरोही बृहदांत्र',d:'Runs down the left side.',p:[1.05,9.6,.28],r:.2},{k:'sig',n:'Sigmoid colon & rectum',hi:'सिग्मॉइड व मलाशय',d:'S-shaped end that stores stool until defecation.',p:[.3,8.4,.1],r:.2}]},
+ c=>{const m=c.M('#c97b5a',{r:.6});const P=[[-.95,8.8,.4],[-1.05,9.6,.35],[-1.0,10.4,.35],[-.5,10.65,.5],[.2,10.6,.5],[.9,10.5,.4],[1.05,9.7,.28],[1.0,8.9,.22],[.7,8.5,.2],[.35,8.3,.12],[.05,8.35,0],[0,8.0,-.25],[0,7.8,-.35]];
+  const cu=new THREE.CatmullRomCurve3(P.map(p=>V(p[0],p[1],p[2])));for(let i=0;i<=56;i++){const p=cu.getPointAt(i/56);ell(c.g,[p.x,p.y,p.z],[.2,.17,.2],m)}
+  tube(c.g,P,.15,m,200,8);tube(c.g,[[-.95,8.75,.42],[-.75,8.55,.5],[-.65,8.4,.5]],.04,c.M('#a65a42'),8,6)});
+
+/* ---- Kidneys & bladder ---- */
+function kidney(side){const s=side==='r'?-1:1,L=side==='r';
+ def({id:'kidney-'+side,name:(L?'Right':'Left')+' Kidney',hi:(L?'दायाँ':'बायाँ')+' गुर्दा',sys:'kidney',color:'#a23b4a',cut:'z',
+  desc:'A bean-shaped filter lying against the back wall of the abdomen'+(L?', slightly lower than the left because of the liver.':'.')+' About 1 million nephrons clean the blood, make urine and balance water, salts and blood pressure. The two kidneys filter ≈ 180 L of blood plasma each day.',
+  size:'≈ 11 × 6 × 3 cm',weight:'≈ 130–150 g',fn:'Filters blood; makes urine',
+  parts:[{k:'cor',n:'Renal cortex',hi:'वृक्क वल्कुट',d:'Outer layer holding the filtering glomeruli.',p:[.0,0,.18],r:.18,loc:1},{k:'med',n:'Renal medulla (pyramids)',hi:'वृक्क मज्जा',d:'Cone-shaped pyramids that concentrate urine.',p:[.0,0,0],r:.18,loc:1},{k:'pel',n:'Renal pelvis',hi:'वृक्क श्रोणि',d:'Funnel that collects urine and passes it to the ureter.',p:[-.12*s,-.05,0],r:.12,loc:1},{k:'art',n:'Renal artery & vein',hi:'वृक्क धमनी व शिरा',d:'Bring blood to and from the kidney through the hilum.',p:[-.25*s,.05,.05],r:.12,loc:1}],
+  build(c){const g=new THREE.Group();g.position.set(.7*s,10.95+(L?-.15:.05),-.42);g.rotation.z=-.12*s;c.g.add(g);c.o.space=g;
+   const m=c.M('#a23b4a',{r:.4}),h=new THREE.Group();h.position.copy(g.position);h.rotation.copy(g.rotation);c.inner.add(h);
+   ell(g,[0,0,0],[.28,.52,.24],m);ell(g,[-.22*s,0,0],[.12,.2,.13],c.M('#7a2230'));tube(g,[[-.3*s,0,0],[-.5*s,.05,.05]],.045,c.M(ART),8,6);tube(g,[[-.3*s,-.08,0],[-.5*s,-.05,-.04]],.05,c.M(VEIN),8,6);
+   ell(h,[0,0,0],[.25,.49,.21],c.IM('#c94a5c'));
+   for(let i=0;i<6;i++){const y=-.36+i*.145;ell(h,[.07*s,y,0],[.1,.07,.13],c.IM('#7a2230'))}
+   ell(h,[-.1*s,0,0],[.1,.15,.1],c.IM('#f4d98a'))}})}
+kidney('r');kidney('l');
+simple({id:'ureters',name:'Ureters',hi:'मूत्रवाहिनियाँ',sys:'kidney',color:'#e4c85a',
+ desc:'Two thin muscular tubes that carry urine from the kidneys to the bladder using peristaltic waves, entering the bladder at an angle so urine cannot flow back.',size:'≈ 25–30 cm × 4 mm',weight:'—',fn:'Transport urine to the bladder',
+ parts:[{k:'upper',n:'Pelvic–ureteric junction',hi:'ऊपरी जोड़',d:'Where the renal pelvis narrows into the ureter.',p:[.52,10.7,-.35],r:.15},{k:'ves',n:'Vesicoureteric junction',hi:'मूत्राशय जोड़',d:'Valve-like entry into the bladder.',p:[.15,8.8,.28],r:.12}]},
+ c=>pair(s=>tube(c.g,[[.5*s,10.75,-.36],[.45*s,9.8,-.32],[.35*s,8.9,-.05],[.15*s,8.7,.28]],.04,c.M('#e4c85a'),30,6)));
+simple({id:'bladder',name:'Urinary Bladder',hi:'मूत्राशय',sys:'kidney',color:'#e0a96d',cut:'z',
+ desc:'A stretchy muscular sac in the pelvis that stores urine. The detrusor muscle squeezes to empty it while sphincters control release through the urethra.',size:'Holds ≈ 400–600 mL',weight:'≈ 60 g (empty)',fn:'Stores urine',
+ parts:[{k:'det',n:'Detrusor muscle',hi:'डिट्रूसर पेशी',d:'Smooth muscle wall that contracts to empty the bladder.',p:[0,8.8,.5],r:.2},{k:'tri',n:'Trigone',hi:'ट्राइगोन',d:'Smooth triangle formed by the two ureter openings and the urethra.',p:[0,8.35,.38],r:.15},{k:'ure',n:'Urethra',hi:'मूत्रमार्ग',d:'Tube carrying urine out of the body.',p:[0,8.05,.38],r:.1}]},
+ c=>{const m=c.M('#e0a96d',{r:.5,a:.92});ell(c.g,[0,8.65,.4],[.36,.3,.33],m);cyl(c.g,[0,8.4,.4],[0,7.8,.38],.07,.06,m);
+  ell(c.inner,[0,8.65,.4],[.3,.24,.27],c.IM('#f4d3a8'));ell(c.inner,[0,8.5,.4],[.12,.08,.12],c.IM('#c46b6b'))});
+
+/* ---- Glands & immunity ---- */
+simple({id:'thyroid',name:'Thyroid Gland',hi:'थायरॉइड ग्रंथि',sys:'glands',color:'#b9674a',
+ desc:'A butterfly-shaped endocrine gland at the front of the neck. It releases thyroxine (T4) and triiodothyronine (T3), which set the body\'s metabolic rate, and calcitonin.',size:'≈ 5 cm wide',weight:'≈ 20–25 g',fn:'Controls metabolism',
+ parts:[{k:'rl',n:'Right lobe',hi:'दायाँ पालि',d:'One wing beside the trachea.',p:[-.28,15.0,.38],r:.15},{k:'ll',n:'Left lobe',hi:'बायाँ पालि',d:'Mirror wing.',p:[.28,15.0,.38],r:.15},{k:'ist',n:'Isthmus',hi:'इस्थमस',d:'Bridge joining the two lobes.',p:[0,14.9,.4],r:.1}]},
+ c=>{const m=c.M('#b9674a',{r:.5});pair(s=>ell(c.g,[.27*s,15.0,.33],[.14,.3,.13],m,[0,0,-.2*s]));ell(c.g,[0,14.88,.37],[.22,.06,.08],m)});
+simple({id:'thymus',name:'Thymus',hi:'थाइमस',sys:'glands',color:'#e0b0a0',
+ desc:'A two-lobed immune organ behind the sternum where T-lymphocytes mature. It is largest in childhood and gradually shrinks and turns to fat after puberty.',size:'≈ 5 × 4 cm (child)',weight:'≈ 25–40 g (child), ≈ 5 g adult',fn:'Trains T-cells',
+ parts:[{k:'cor',n:'Cortex',hi:'वल्कुट',d:'Dense outer region where young T-cells develop.',p:[.0,14.0,.55],r:.2},{k:'med',n:'Medulla',hi:'मज्जा',d:'Inner region where T-cells mature and are tested.',p:[0,13.95,.5],r:.15}]},
+ c=>{const m=c.M('#e0b0a0',{r:.7});pair(s=>ell(c.g,[.17*s,14.0,.55],[.2,.45,.16],m,[0,0,-.12*s]))});
+simple({id:'spleen',name:'Spleen',hi:'प्लीहा',sys:'glands',color:'#7a3a55',
+ desc:'A fist-sized organ tucked behind the left lower ribs. It filters old red blood cells, stores platelets and hosts immune cells that respond to blood-borne germs.',size:'≈ 12 × 7 × 4 cm',weight:'≈ 150 g',fn:'Blood filtering and immune surveillance',
+ parts:[{k:'red',n:'Red pulp',hi:'लाल गूदा',d:'Removes old red blood cells and stores platelets.',p:[1.1,11.3,-.35],r:.2},{k:'white',n:'White pulp',hi:'श्वेत गूदा',d:'Lymphoid tissue that mounts immune responses.',p:[1.15,11.1,-.3],r:.15}]},
+ c=>ell(c.g,[1.15,11.15,-.38],[.26,.5,.2],c.M('#7a3a55',{r:.5}),[0,.3,-.25]));
+simple({id:'adrenals',name:'Adrenal Glands',hi:'अधिवृक्क ग्रंथियाँ',sys:'glands',color:'#e8c040',
+ desc:'Two small cap-like glands atop the kidneys. The cortex makes cortisol, aldosterone and sex hormones; the medulla releases adrenaline for "fight or flight".',size:'≈ 5 × 3 cm each',weight:'≈ 5 g each',fn:'Stress, salt and blood-pressure hormones',
+ parts:[{k:'cor',n:'Adrenal cortex',hi:'अधिवृक्क वल्कुट',d:'Outer layers producing steroid hormones.',p:[.68,11.65,-.42],r:.15},{k:'med',n:'Adrenal medulla',hi:'अधिवृक्क मज्जा',d:'Core producing adrenaline and noradrenaline.',p:[-.68,11.55,-.42],r:.12}]},
+ c=>pair(s=>ell(c.g,[.68*s,11.6,-.42],[.2,.12,.1],c.M('#e8c040'),[0,0,-.4*s])));
+
+/* ---- Reproductive ---- */
+simple({id:'uterus',name:'Uterus (female)',hi:'गर्भाशय',sys:'repro',color:'#d6728f',
+ desc:'A pear-shaped muscular organ in the female pelvis where a fertilised egg implants and a fetus develops. Its lining (endometrium) thickens each cycle and sheds if no pregnancy occurs.',size:'≈ 7.5 × 5 cm',weight:'≈ 60–80 g',fn:'Houses pregnancy',
+ parts:[{k:'fun',n:'Fundus',hi:'फंडस',d:'Top dome between the tube openings.',p:[0,9.0,.22],r:.15},{k:'body',n:'Body',hi:'काय',d:'Main muscular part.',p:[0,8.8,.22],r:.15},{k:'cer',n:'Cervix',hi:'ग्रीवा',d:'Narrow lower neck opening into the vagina.',p:[0,8.4,.2],r:.1}]},
+ c=>{const m=c.M('#d6728f',{r:.5});ell(c.g,[0,8.88,.22],[.26,.3,.17],m);cyl(c.g,[0,8.65,.22],[0,8.2,.2],.12,.09,m)});
+simple({id:'ovaries',name:'Ovaries & Fallopian Tubes',hi:'अंडाशय व डिंबवाहिनी',sys:'repro',color:'#f0a8b8',
+ desc:'The ovaries (almond-sized) store eggs and make estrogen and progesterone. The fallopian tubes catch a released egg and carry it to the uterus; fertilisation usually happens in the tube.',size:'Ovary ≈ 3 × 1.5 cm',weight:'≈ 5–8 g each',fn:'Egg release and female hormones',
+ parts:[{k:'ov',n:'Ovary',hi:'अंडाशय',d:'Holds follicles that mature into eggs.',p:[.6,8.95,.15],r:.12},{k:'inf',n:'Fimbriae',hi:'झालर',d:'Finger-like fringe that sweeps the egg into the tube.',p:[.65,9.05,.2],r:.1},{k:'tub',n:'Fallopian tube',hi:'डिंबवाहिनी',d:'Muscular tube leading to the uterus.',p:[.3,9.05,.2],r:.12}]},
+ c=>{const m=c.M('#f0a8b8',{r:.6});pair(s=>{ell(c.g,[.62*s,8.92,.12],[.11,.15,.09],m);tube(c.g,[[.15*s,9.0,.22],[.4*s,9.15,.25],[.62*s,9.1,.2],[.7*s,8.95,.18]],.03,m,20,6)})});
+simple({id:'prostate',name:'Prostate (male)',hi:'पौरुष ग्रंथि',sys:'repro',color:'#c08a5a',
+ desc:'A walnut-sized gland below the bladder surrounding the urethra. It adds fluid to semen. It often enlarges with age.',size:'≈ 4 × 3 cm',weight:'≈ 20 g',fn:'Produces seminal fluid',
+ parts:[{k:'ure',n:'Prostatic urethra',hi:'प्रोस्टेटिक मूत्रमार्ग',d:'Urethra passing through the gland.',p:[0,8.25,.38],r:.1}]},
+ c=>{ell(c.g,[0,8.22,.36],[.22,.17,.16],c.M('#c08a5a'));tube(c.g,[[.2,8.55,.0],[.1,8.4,.2],[.02,8.25,.35]],.025,c.M('#e4c85a'),10,6)});
+simple({id:'testes',name:'Testes',hi:'वृषण',sys:'repro',color:'#d8b48f',
+ desc:'Two oval glands in the scrotum that make sperm and testosterone. Their position outside the body keeps them ≈ 2–3 °C cooler than core temperature.',size:'≈ 4.5 × 2.5 cm each',weight:'≈ 15–25 g each',fn:'Sperm and testosterone production',
+ parts:[{k:'sem',n:'Seminiferous tubules',hi:'शुक्रजनक नलिकाएँ',d:'Coiled tubes where sperm are made.',p:[.25,7.3,.5],r:.1},{k:'epi',n:'Epididymis',hi:'अधिवृषण',d:'Coiled duct on top where sperm mature.',p:[.25,7.5,.43],r:.1}]},
+ c=>pair(s=>{ell(c.g,[.24*s,7.28,.52],[.13,.2,.13],c.M('#d8b48f'));ell(c.g,[.24*s,7.5,.45],[.07,.1,.06],c.M('#b98f6a'))}));
+
+/* ===== Brain & Nerves ===== */
+const cordZ=t=>-.42-Math.sin(t*Math.PI)*.2+(t>.7?(t-.7)*.4:0)-.17;
+def({id:'cerebrum',name:'Cerebrum',hi:'प्रमस्तिष्क',sys:'brain',color:'#d99ca4',cut:'x',
+ desc:'The largest part of the brain, split into two hemispheres and wrinkled into gyri and sulci. Its outer gray cortex handles thought, language, memory, movement and the senses. About 86 billion neurons work here and below.',
+ size:'≈ 17 cm long',weight:'≈ 1.3–1.4 kg (whole brain)',fn:'Thinking, voluntary movement, senses, memory',
+ parts:[{k:'fl',n:'Frontal lobe',hi:'अग्र पालि',d:'Planning, decisions, personality and voluntary movement; contains Broca\'s speech area.',p:[-.4,17.0,.68],r:.28},{k:'pl',n:'Parietal lobe',hi:'पार्श्विका पालि',d:'Processes touch, pressure and spatial awareness.',p:[-.4,17.35,-.15],r:.28},{k:'tl',n:'Temporal lobe',hi:'शंख पालि',d:'Hearing, language comprehension and memory (hippocampus).',p:[-.62,16.5,.12],r:.25},{k:'ol',n:'Occipital lobe',hi:'पश्चकपाल पालि',d:'Visual processing at the back of the brain.',p:[-.3,16.9,-.75],r:.25},{k:'cc',n:'Corpus callosum',hi:'कॉर्पस कैलोसम',d:'Thick bundle of ≈ 200 million nerve fibres linking the two hemispheres.',p:[0,17.05,.0],r:.2},{k:'th',n:'Thalamus',hi:'थैलेमस',d:'Relay station that routes sensory signals to the cortex.',p:[-.05,16.75,.0],r:.15},{k:'ven',n:'Lateral ventricle',hi:'पार्श्व निलय',d:'Fluid-filled cavity producing and circulating cerebrospinal fluid.',p:[-.1,16.95,.05],r:.15}],
+ build(c){const m=c.M('#d99ca4',{r:.75});bumpEll(c.g,[0,16.88,.03],[.74,.62,.82],m,.028,10);
+  const w=c.IM('#f3ece0'),bl=c.IM('#7fb2f0'),or=c.IM('#f0a35a'),pk=c.IM('#e66b9d');
+  tube(c.inner,[[0,16.93,-.38],[0,17.14,-.08],[0,17.1,.3],[0,16.88,.5]],.055,w,24,8);
+  ell(c.inner,[-.05,16.75,.0],[.17,.12,.17],or);ell(c.inner,[-.12,16.98,.05],[.1,.07,.3],bl);ell(c.inner,[0,16.43,.28],[.06,.06,.06],pk);ell(c.inner,[0,16.52,.22],[.09,.07,.09],c.IM('#ffd27a'))}});
+def({id:'cerebellum',name:'Cerebellum',hi:'अनुमस्तिष्क',sys:'brain',color:'#c98a77',cut:'x',
+ desc:'The "little brain" at the back and underneath the cerebrum. Its tightly folded cortex coordinates balance, posture and smooth, precise movements, and helps with motor learning.',size:'≈ 10 cm wide',weight:'≈ 150 g',fn:'Balance and coordination',
+ parts:[{k:'vermis',n:'Vermis',hi:'वर्मिस',d:'Central strip controlling trunk and posture.',p:[0,16.1,-.55],r:.15},{k:'hem',n:'Cerebellar hemisphere',hi:'अनुमस्तिष्क गोलार्ध',d:'Lateral lobes coordinating limb movements.',p:[-.4,16.08,-.55],r:.2},{k:'av',n:'Arbor vitae',hi:'आर्बर वाइटी',d:'Tree-like white matter pattern seen in section.',p:[-.1,16.1,-.55],r:.15}],
+ build(c){const m=c.M('#c98a77',{r:.8});bumpEll(c.g,[0,16.08,-.58],[.58,.27,.38],m,.015,26);
+  tube(c.inner,[[0,16.05,-.45],[-.1,16.12,-.6],[-.28,16.12,-.7]],.03,c.IM('#f3ece0'),10,6);tube(c.inner,[[0,16.05,-.45],[-.08,15.98,-.62]],.025,c.IM('#f3ece0'),8,6)}});
+def({id:'brainstem',name:'Brainstem',hi:'मस्तिष्क स्तंभ',sys:'brain',color:'#c9a09a',
+ desc:'The stalk joining brain to spinal cord: midbrain, pons and medulla oblongata. It controls breathing, heart rate, swallowing and consciousness, and carries every signal between brain and body.',size:'≈ 7.5 cm long',weight:'≈ 30 g',fn:'Vital reflexes: breathing, heart rate, alertness',
+ parts:[{k:'mid',n:'Midbrain',hi:'मध्यमस्तिष्क',d:'Visual and auditory reflexes, eye movement.',p:[0,16.4,-.1],r:.14},{k:'pons',n:'Pons',hi:'पोन्स',d:'Bridge relaying signals to the cerebellum; helps regulate breathing.',p:[0,16.0,-.12],r:.18},{k:'med',n:'Medulla oblongata',hi:'मेडुला',d:'Controls heart rate, blood pressure and breathing rhythm.',p:[0,15.55,-.3],r:.14}],
+ build(c){const m=c.M('#c9a09a',{r:.7});cyl(c.g,[0,16.55,-.05],[0,16.25,-.1],.12,.15,m);ell(c.g,[0,16.0,-.1],[.2,.17,.2],c.M('#d6b0a8'));cyl(c.g,[0,15.85,-.15],[0,15.2,-.42],.14,.075,m)}});
+def({id:'spinal',name:'Spinal Cord',hi:'मेरुरज्जु',sys:'brain',color:'#f2e3b5',
+ desc:'A cylinder of nerve tissue running through the vertebral canal from the brainstem to about L1–L2. It carries messages between brain and body and manages simple reflexes. 31 pairs of spinal nerves branch from it.',size:'≈ 45 cm × 1 cm',weight:'≈ 35 g',fn:'Signal highway; reflex arcs',
+ parts:[{k:'cer',n:'Cervical enlargement',hi:'ग्रीवा स्फीति',d:'Thickened region supplying the arms.',p:[0,14.6,cordZ(.1)],r:.15},{k:'tho',n:'Thoracic cord',hi:'वक्षीय रज्जु',d:'Supplies chest and abdominal wall.',p:[0,12.6,cordZ(.45)],r:.15},{k:'lum',n:'Lumbar enlargement',hi:'कटि स्फीति',d:'Supplies the legs.',p:[0,10.9,cordZ(.75)],r:.15},{k:'cauda',n:'Cauda equina',hi:'कॉडा इक्वाइना',d:'"Horse\'s tail" of nerve roots below the cord end.',p:[0,9.6,cordZ(.95)],r:.15}],
+ build(c){const m=c.M('#f2e3b5',{r:.6}),pts=[];for(let i=0;i<=10;i++){const t=i/10*.82;pts.push([0,15.25-t*5.7,cordZ(t)])}
+  tube(c.g,pts,.075,c.M('#f2e3b5'),60,10,t=>1+Math.sin(t*3.14*3)*.1);
+  const last=pts[pts.length-1];for(let k=-3;k<=3;k++)tube(c.g,[last,[k*.03,last[1]-.35,last[2]+.04],[k*.07,last[1]-.9,last[2]+.08]],.012,m,10,4)}});
+def({id:'nerves',name:'Peripheral Nerves',hi:'परिधीय तंत्रिकाएँ',sys:'brain',color:'#f2d86a',
+ desc:'Cable-like bundles of nerve fibres carrying signals between the spinal cord or brain and the rest of the body, including the vagus nerve, the brachial plexus to the arms and the sciatic nerve, the body\'s thickest.',size:'Sciatic ≈ 2 cm wide',weight:'—',fn:'Carry sensation in, commands out',
+ parts:[{k:'bp',n:'Brachial plexus',hi:'बाहु जालिका',d:'Network of nerves from the neck supplying the arm.',p:[1.2,14.4,-.05],r:.2},{k:'sci',n:'Sciatic nerve',hi:'साइटिक तंत्रिका',d:'Longest and thickest nerve; runs from the lower back through the buttock to the leg.',p:[.85,6.5,-.28],r:.2},{k:'vag',n:'Vagus nerve',hi:'वेगस तंत्रिका',d:'Cranial nerve X linking brain to heart, lungs and gut.',p:[.38,14.8,.1],r:.2},{k:'spn',n:'Spinal nerves',hi:'मेरु तंत्रिकाएँ',d:'31 pairs exiting between vertebrae.',p:[.4,12.5,-.62],r:.2}],
+ build(c){const m=c.M('#f2d86a',{r:.5});
+  pair(s=>{tube(c.g,[[.1*s,14.9,cordZ(.05)],[.8*s,14.7,-.25],[1.6*s,14.3,-.1],[1.95*s,13.5,-.1],[2.1*s,12.0,-.1],[2.22*s,10.0,-.05],[2.4*s,8.4,.05]],.03,m,50,6);
+   tube(c.g,[[.15*s,9.5,-.55],[.6*s,8.7,-.55],[.82*s,7.0,-.3],[.85*s,5.0,-.22],[.9*s,3.0,-.12],[.92*s,1.0,.04]],.05,m,60,8,t=>1-t*.55);
+   tube(c.g,[[.18*s,15.8,-.18],[.42*s,15.3,.1],[.36*s,14.2,.14],[.12*s,12.6,.0],[.2*s,11.5,.1]],.02,m,30,6);
+   for(let i=0;i<12;i++){const t=i/11*.7,y=15.0-t*5.7;tube(c.g,[[0,y,cordZ(t)],[.5*s,y-.12,cordZ(t)+.05],[.95*s,y-.3,cordZ(t)+.25]],.015,m,8,4)}})}});
+
+/* ===== Curriculum additions: senses, mouth, larynx, endocrine, hands & feet ===== */
+simple({id:'eye',name:'Eye',hi:'आँख',sys:'senses',color:'#f4f1ea',cut:'x',cutX:.33,
+ desc:'The eyeball is a fluid-filled sphere ≈ 24 mm across. Light passes the cornea, aqueous humour, pupil and lens (which focus it) and the vitreous body, and forms an inverted image on the retina, where ≈ 120 million rods and 6 million cones convert it into nerve impulses carried by the optic nerve (cranial nerve II).',
+ size:'≈ 2.4 cm diameter',weight:'≈ 7.5 g each',fn:'Vision: focuses light and converts it to nerve signals',
+ parts:[{k:'cor',n:'Cornea',hi:'कॉर्निया',d:'Transparent front window; does ≈ 2/3 of the eye\'s focusing.',p:[.33,16.55,1.0],r:.09},{k:'iris',n:'Iris',hi:'परितारिका',d:'Coloured muscular ring that changes pupil size to control light entering.',p:[.33,16.55,1.02],r:.09},{k:'pup',n:'Pupil',hi:'पुतली',d:'Central opening; constricts in bright light and dilates in dim light.',p:[.33,16.55,1.03],r:.04},{k:'lens',n:'Lens',hi:'नेत्र लेंस',d:'Flexible biconvex lens; ciliary muscles change its curvature (accommodation) to focus near and far objects.',p:[.33,16.55,.935],r:.07},{k:'vit',n:'Vitreous humour',hi:'काचाभ द्रव',d:'Clear jelly filling the large rear chamber and keeping the eyeball round.',p:[.33,16.55,.85],r:.1},{k:'ret',n:'Retina',hi:'दृष्टिपटल',d:'Light-sensitive layer of rods (dim light, black-and-white) and cones (bright light, colour).',p:[.33,16.55,.72],r:.09},{k:'scl',n:'Sclera',hi:'श्वेतपटल',d:'Tough white outer coat that protects the eye and gives it shape.',p:[.47,16.55,.86],r:.08},{k:'on',n:'Optic nerve',hi:'दृक् तंत्रिका',d:'Carries signals to the visual cortex; the point where it leaves the retina has no receptors (blind spot).',p:[.3,16.54,.6],r:.09}]},
+ c=>{const ih=new THREE.Group();c.inner.add(ih);pair(s=>{const x=.33*s,y=16.55,z=.86;
+  ell(c.g,[x,y,z],[.17,.17,.17],c.M('#f4f1ea',{r:.3}));ell(c.g,[x,y,z+.12],[.1,.1,.075],c.M('#cfe8f5',{a:.5,r:.1}));
+  cyl(c.g,[x,y,z+.15],[x,y,z+.158],.085,.085,c.M('#5a4331'),24);cyl(c.g,[x,y,z+.152],[x,y,z+.165],.036,.036,c.M('#0a0a0a'),16);
+  tube(c.g,[[x,y,z-.15],[x*.7,y-.01,z-.35],[x*.3,y-.02,z-.55]],.035,c.M('#f2e2a0'),12,6);
+  ell(ih,[x,y,z],[.152,.152,.152],c.IM('#d9604c'));ell(ih,[x,y,z-.004],[.13,.13,.13],c.IM('#bfdcf5',{a:.9}));ell(ih,[x,y,z+.075],[.055,.055,.03],c.IM('#f6e3a1',{a:.95}))})});
+simple({id:'ear',name:'Ear',hi:'कान',sys:'senses',color:'#e8b9a0',cut:'x',cutX:.7,
+ desc:'The ear detects sound and balance. The outer ear (pinna, canal) funnels sound to the eardrum; three ossicles (malleus, incus, stapes) amplify the vibrations ≈ 20× across the middle ear; in the inner ear the fluid-filled cochlea converts them to nerve signals via hair cells, while the semicircular canals and vestibule sense head movement.',
+ size:'Pinna ≈ 6 cm tall',weight:'—',fn:'Hearing and balance (equilibrium)',
+ parts:[{k:'pin',n:'Pinna (auricle)',hi:'कर्ण पल्लव',d:'Cartilage flap that collects sound waves.',p:[.83,16.4,-.05],r:.18},{k:'can',n:'Ear canal',hi:'कर्ण नलिका',d:'≈ 2.5 cm tube; wax (cerumen) traps dust and germs.',p:[.72,16.35,-.03],r:.1},{k:'drum',n:'Eardrum (tympanic membrane)',hi:'कर्णपटह',d:'Thin membrane that vibrates with sound.',p:[.6,16.35,-.02],r:.07},{k:'oss',n:'Ossicles',hi:'अस्थिकाएँ',d:'Malleus, incus and stapes — the smallest bones in the body.',p:[.53,16.37,-.02],r:.07},{k:'coc',n:'Cochlea',hi:'कर्णावर्त',d:'Snail-shaped organ of hearing lined with hair cells.',p:[.38,16.25,.02],r:.1},{k:'sc',n:'Semicircular canals',hi:'अर्धवृत्ताकार नलिकाएँ',d:'Three loops that detect rotation of the head for balance.',p:[.4,16.45,-.08],r:.1},{k:'an',n:'Auditory nerve',hi:'श्रवण तंत्रिका',d:'Carries sound and balance signals to the brain.',p:[.25,16.28,-.1],r:.08}]},
+ c=>{const sk=c.M('#e8b9a0',{r:.7}),bn=c.IM('#f2ead2'),pk=c.IM('#e58a96',{a:.9}),ih=c.inner;
+  pair(s=>{ell(c.g,[.83*s,16.4,-.05],[.045,.22,.14],sk);tor(c.g,[.84*s,16.4,-.05],.15,.025,sk,[0,Math.PI/2,0],[1,1.4,1]);
+   cyl(ih,[.8*s,16.35,-.03],[.62*s,16.35,-.02],.04,.04,c.IM('#d9a58c'),10);cyl(ih,[.61*s,16.35,-.02],[.605*s,16.35,-.02],.065,.065,c.IM('#cfd6dc'),16);
+   [[.57,16.37,0,.03],[.53,16.385,-.02,.025],[.49,16.37,-.03,.02]].forEach(o=>ell(ih,[o[0]*s,o[1],o[2]],[o[3],o[3],o[3]],bn));
+   const pts=[];for(let i=0;i<46;i++){const a=i*.5,r=.075*(1-i/70);pts.push([s*(.38+Math.cos(a)*r),16.22+i*.0035,.02+Math.sin(a)*r])}tube(ih,pts,.02,pk,90,6);
+   [[0,0,0],[Math.PI/2,0,0],[0,Math.PI/2,0]].forEach(r=>tor(ih,[.4*s,16.42,-.08],.075,.011,bn,r));
+   tube(ih,[[.4*s,16.3,.0],[.3*s,16.25,-.08],[.12*s,16.15,-.2]],.016,c.IM('#f2e2a0'),12,5)})});
+function tooth(par,m,x,y,z,t,rotY){const S={i:[.03,.07,.022],c:[.033,.075,.032],p:[.036,.06,.034],m:[.05,.05,.05]}[t];ell(par,[x,y,z],S,m,[0,rotY,0])}
+simple({id:'teeth',name:'Teeth',hi:'दाँत',sys:'digestion',color:'#f6f2e6',
+ desc:'An adult has 32 permanent teeth (16 per jaw): 8 incisors for cutting, 4 canines for tearing, 8 premolars and 12 molars for crushing and grinding. Each tooth has enamel (hardest tissue in the body), dentin, a pulp cavity with nerves and vessels, and roots set in the jawbone. Children have 20 milk teeth.',size:'Crown 7–11 mm',weight:'—',fn:'Mechanical digestion: biting and chewing (mastication)',
+ parts:[{k:'inc',n:'Incisors (8)',hi:'कृंतक',d:'Chisel-shaped front teeth for cutting.',p:[0,16.05,.9],r:.1},{k:'can',n:'Canines (4)',hi:'रदनक',d:'Pointed teeth for tearing food.',p:[.18,16.05,.84],r:.09},{k:'pre',n:'Premolars (8)',hi:'अग्रचर्वणक',d:'Two-cusped teeth that crush and tear.',p:[.27,16.05,.72],r:.09},{k:'mol',n:'Molars (12)',hi:'चर्वणक',d:'Broad teeth for grinding; the last four are wisdom teeth.',p:[.33,16.05,.5],r:.11},{k:'ena',n:'Enamel & dentin',hi:'इनेमल व डेंटिन',d:'Enamel is the hard, mineral outer coat; dentin lies beneath it. Sugar-fed bacteria produce acid that dissolves enamel, causing cavities.',p:[.33,16.1,.5],r:.07}]},
+ c=>{const m=c.M('#f6f2e6',{r:.25});[1,-1].forEach(up=>{const y=up>0?16.07:15.9;for(let i=0;i<16;i++){const th=-1.35+i*(2.7/15),k=Math.abs(i-7.5)-.5,t=k<2?'i':k<3?'c':k<5?'p':'m';
+  tooth(c.g,m,.4*Math.sin(th),y,.5+.37*Math.cos(th),t,th)}})});
+simple({id:'tongue',name:'Tongue',hi:'जीभ',sys:'digestion',color:'#d96c7a',
+ desc:'A muscular organ covered with papillae. Taste buds on it detect five basic tastes — sweet, salty, sour, bitter and umami. It also moves food during chewing and swallowing and shapes speech sounds.',size:'≈ 10 cm long',weight:'≈ 70 g',fn:'Taste, chewing, swallowing, speech',
+ parts:[{k:'tip',n:'Tip',hi:'अग्र भाग',d:'Very sensitive to touch; covered with fungiform papillae that carry taste buds.',p:[0,15.95,.8],r:.08},{k:'pap',n:'Papillae & taste buds',hi:'अंकुर व स्वाद कलिकाएँ',d:'Tiny bumps (filiform, fungiform, circumvallate); the taste buds sit in them.',p:[0,16.0,.55],r:.1},{k:'root',n:'Root',hi:'मूल',d:'Back part, with a V-shaped row of large circumvallate papillae. Every taste can be sensed over the whole tongue — the old "tongue map" of fixed zones is a myth.',p:[0,15.9,.25],r:.1}]},
+ c=>{const m=c.M('#d96c7a',{r:.6});ell(c.g,[0,15.97,.52],[.27,.085,.36],m);ell(c.g,[0,15.9,.25],[.2,.12,.15],m);const d=c.M('#e58a96');for(let i=0;i<34;i++){const a=i*2.4,r=Math.sqrt(i/34);ell(c.g,[Math.cos(a)*r*.22,16.055,.52+Math.sin(a)*r*.3],[.012,.012,.012],d)}});
+simple({id:'salivary',name:'Salivary Glands',hi:'लार ग्रंथियाँ',sys:'digestion',color:'#e3a08a',
+ desc:'Three pairs of glands secrete ≈ 1–1.5 L of saliva per day. Saliva moistens food, and its enzyme salivary amylase begins the digestion of starch into maltose; it also contains lysozyme to fight germs.',size:'Parotid ≈ 5.8 cm',weight:'Parotid ≈ 25 g',fn:'Produce saliva; start starch digestion',
+ parts:[{k:'par',n:'Parotid gland',hi:'कर्णमूल ग्रंथि',d:'Largest; in front of the ear. Infected in mumps.',p:[.75,16.05,.1],r:.16},{k:'sub',n:'Submandibular gland',hi:'अधोजंभ ग्रंथि',d:'Under the jaw; makes most resting saliva.',p:[.4,15.75,.35],r:.12},{k:'subl',n:'Sublingual gland',hi:'अधोजिह्वा ग्रंथि',d:'Smallest; beneath the tongue.',p:[.17,15.8,.58],r:.09}]},
+ c=>{const m=c.M('#e3a08a',{r:.6});pair(s=>{ell(c.g,[.75*s,16.05,.1],[.14,.2,.12],m);ell(c.g,[.4*s,15.75,.35],[.13,.07,.12],m);ell(c.g,[.17*s,15.8,.58],[.09,.05,.1],m);tube(c.g,[[.75*s,16.05,.12],[.6*s,16.05,.4],[.4*s,16.0,.75]],.012,c.M('#f2e2a0'),10,5)})});
+simple({id:'larynx',name:'Larynx (Voice Box)',hi:'स्वरयंत्र',sys:'lungs',color:'#d7dde2',cut:'z',
+ desc:'A cartilage box at the top of the trachea. The two vocal folds vibrate as air passes between them to make sound; muscles change their tension to alter pitch. The epiglottis folds over the airway during swallowing so food enters the esophagus. The thyroid cartilage forms the "Adam\'s apple".',size:'≈ 5 cm tall',weight:'≈ 40 g',fn:'Sound production (phonation); protects the airway',
+ parts:[{k:'thy',n:'Thyroid cartilage',hi:'थायरॉइड उपास्थि',d:'Largest cartilage; forms the Adam\'s apple.',p:[0,15.68,.38],r:.12},{k:'epi',n:'Epiglottis',hi:'घाँटी ढक्कन',d:'Leaf-shaped flap that closes the airway when swallowing.',p:[0,15.88,.28],r:.09},{k:'vc',n:'Vocal folds',hi:'स्वर रज्जु',d:'Two folds of tissue that vibrate to produce voice.',p:[0,15.65,.2],r:.07},{k:'cri',n:'Cricoid cartilage',hi:'क्रिकॉइड उपास्थि',d:'Complete ring at the base of the larynx.',p:[0,15.45,.15],r:.1}]},
+ c=>{const m=c.M('#d7dde2',{r:.45});ell(c.g,[0,15.65,.3],[.2,.2,.13],m);tor(c.g,[0,15.45,.14],.15,.035,m,[Math.PI/2,0,0]);tor(c.g,[0,15.98,.22],.13,.02,c.M('#e3dcc6'),[Math.PI/2,0,0],[1,1.2,1]);ell(c.g,[0,15.87,.3],[.1,.13,.025],c.M('#c9b8a6'),[-.5,0,0]);
+  pair(s=>ell(c.inner,[.05*s,15.65,.2],[.018,.012,.11],c.IM('#f2d9d6')));ell(c.inner,[0,15.6,.2],[.12,.09,.12],c.IM('#c9747d',{a:.8}))});
+simple({id:'pituitary',name:'Pituitary Gland',hi:'पीयूष ग्रंथि',sys:'glands',color:'#e7a640',
+ desc:'A pea-sized "master gland" hanging below the hypothalamus in a bony pocket (sella turcica). It releases growth hormone (GH), TSH, ACTH, FSH, LH and prolactin from the anterior lobe, and ADH and oxytocin (made in the hypothalamus) from the posterior lobe — controlling other endocrine glands.',size:'≈ 1 cm',weight:'≈ 0.5 g',fn:'Master control of growth, metabolism, reproduction and water balance',
+ parts:[{k:'ant',n:'Anterior lobe',hi:'अग्र पालि',d:'Makes growth hormone, TSH, ACTH, FSH, LH, prolactin.',p:[0,16.2,.4],r:.06},{k:'post',n:'Posterior lobe',hi:'पश्च पालि',d:'Stores and releases ADH and oxytocin.',p:[0,16.2,.33],r:.05},{k:'hyp',n:'Hypothalamus',hi:'हाइपोथैलेमस',d:'Brain region that controls the pituitary and regulates temperature, hunger and thirst.',p:[0,16.45,.3],r:.09}]},
+ c=>{ell(c.g,[0,16.2,.36],[.055,.045,.045],c.M('#e7a640'));tube(c.g,[[0,16.28,.33],[0,16.35,.32],[0,16.42,.3]],.014,c.M('#f2d27a'),8,5);ell(c.g,[0,16.47,.3],[.11,.05,.08],c.M('#cf8a74'))});
+simple({id:'pineal',name:'Pineal Gland',hi:'पीनियल ग्रंथि',sys:'glands',color:'#b5651d',
+ desc:'A tiny pine-cone-shaped gland deep in the brain that secretes melatonin, which regulates the sleep–wake (circadian) rhythm in response to darkness.',size:'≈ 8 mm',weight:'≈ 0.1 g',fn:'Melatonin; sleep–wake cycle',
+ parts:[{k:'mel',n:'Melatonin secretion',hi:'मेलाटोनिन स्रावण',d:'Released at night; light suppresses it.',p:[0,16.75,-.28],r:.05}]},
+ c=>ell(c.g,[0,16.76,-.28],[.035,.045,.035],c.M('#b5651d')));
+simple({id:'parathyroid',name:'Parathyroid Glands',hi:'पैराथायरॉइड ग्रंथियाँ',sys:'glands',color:'#a0522d',
+ desc:'Four rice-grain-sized glands on the back of the thyroid. Parathyroid hormone (PTH) raises blood calcium by releasing it from bone, absorbing more in the gut and kidneys — the opposite of calcitonin from the thyroid.',size:'≈ 5 mm each',weight:'≈ 0.1 g each',fn:'Regulate blood calcium',
+ parts:[{k:'pth',n:'Parathyroid hormone (PTH)',hi:'पैराथॉर्मोन',d:'Raises blood calcium when it is low.',p:[.3,15.05,.28],r:.06}]},
+ c=>pair(s=>{ell(c.g,[.29*s,15.1,.27],[.03,.04,.025],c.M('#a0522d'));ell(c.g,[.27*s,14.9,.27],[.03,.04,.025],c.M('#a0522d'))}));
+
+/* ---- hand & foot bones ---- */
+function handBones(c,m){pair(s=>{const wx=2.35*s;
+ for(let r=0;r<2;r++)for(let k=0;k<4;k++)ell(c.g,[wx+(k-1.5)*.095*s,8.66-r*.09,.1],[.05,.04,.045],m);
+ [[.2,.34],[.1,.4],[0,.42],[-.1,.38],[-.19,.33]].forEach((f,i)=>{const x=wx+f[0]*s,y0=8.52,y1=y0-f[1]*.6,L=i?[.3,.2,.16]:[.22,.17,.14];cyl(c.g,[x,y0,.1],[x,y1,.12],.03,.026,m,6);let y=y1;L.forEach((l,j)=>{cyl(c.g,[x,y-.01,.12+j*.015],[x,y-l,.13+j*.02],.024-j*.003,.02-j*.003,m,6);y-=l+.01})})})}
+function footBones(c,m){pair(s=>{const X=.95*s;ell(c.g,[X,.45,-.32],[.15,.14,.26],m);ell(c.g,[X,.85,-.1],[.15,.13,.17],m);ell(c.g,[X-.06*s,.55,.12],[.08,.07,.07],m);
+ for(let i=0;i<3;i++)ell(c.g,[X-(.12-i*.1)*s,.42,.27],[.05,.05,.06],m);ell(c.g,[X+.22*s,.4,.08],[.07,.06,.08],m);
+ for(let i=0;i<5;i++){const x=X+(i-1.5)*.11*s*(-1)*-1;const xx=s*(.76+i*.12);cyl(c.g,[xx,.25,.32],[xx,.22,.75],.035,.028,m,6);const L=i?[.14,.1,.07]:[.16,.12];let z=.77;L.forEach(l=>{cyl(c.g,[xx,.21,z],[xx,.2,z+l],.026,.022,m,6);z+=l+.01})}})}
+def({id:'hand',name:'Hand Bones',hi:'हाथ की हड्डियाँ',sys:'skeleton',color:BONE,
+ desc:'Each hand has 27 bones: 8 carpals in the wrist, 5 metacarpals in the palm and 14 phalanges (2 in the thumb, 3 in each finger). The opposable thumb allows precision grip.',size:'≈ 19 cm long',weight:'≈ 0.15 kg each',fn:'Grasping and fine manipulation',
+ parts:[{k:'car',n:'Carpals (8)',hi:'कलाई की हड्डियाँ',d:'Two rows of four small bones forming the wrist.',p:[2.35,8.62,.1],r:.14},{k:'met',n:'Metacarpals (5)',hi:'करभास्थियाँ',d:'Long bones of the palm.',p:[2.35,8.3,.1],r:.14},{k:'pha',n:'Phalanges (14)',hi:'अंगुलास्थियाँ',d:'Finger bones: proximal, middle and distal.',p:[2.35,7.7,.12],r:.15}],build:c=>handBones(c,c.M(BONE,{r:.7}))});
+def({id:'foot',name:'Foot Bones',hi:'पैर की हड्डियाँ',sys:'skeleton',color:BONE,
+ desc:'Each foot has 26 bones: 7 tarsals (including the heel bone, calcaneus, and talus that meets the tibia), 5 metatarsals and 14 phalanges. They form arches that absorb shock and propel walking.',size:'≈ 26 cm long',weight:'≈ 0.2 kg each',fn:'Support, balance and push-off in walking',
+ parts:[{k:'cal',n:'Calcaneus (heel)',hi:'एड़ी की हड्डी',d:'Largest tarsal; Achilles tendon attaches here.',p:[.95,.45,-.32],r:.15},{k:'tal',n:'Talus',hi:'टैलस',d:'Transmits body weight from tibia to the foot.',p:[.95,.85,-.1],r:.12},{k:'met',n:'Metatarsals (5)',hi:'प्रपादास्थियाँ',d:'Long bones of the mid-foot.',p:[.95,.24,.5],r:.15},{k:'pha',n:'Phalanges (14)',hi:'पादांगुलास्थियाँ',d:'Toe bones; big toe has two.',p:[.95,.2,.9],r:.12}],build:c=>footBones(c,c.M(BONE,{r:.7}))});
+
+/* ===== Curriculum layer · Class 6–8 / 9–10 / 11–12 · by Paras Pranav (PP Creations) =====
+   CUR[id] = {a: Class 6–8 text, c: Class 11–12 extension, dis: [disorders], syl: syllabus override}
+   The Class 9–10 text is the organ's own `desc`. Syllabus entries are NCERT TOPIC names — chapter numbers differ by edition. */
+const LEVELS=[{id:'6',name:'Class 6–8',hi:'कक्षा 6–8'},{id:'9',name:'Class 9–10',hi:'कक्षा 9–10'},{id:'11',name:'Class 11–12',hi:'कक्षा 11–12'}];
+const SYL={
+ skin:'Class 7–8 · sense organs & excretion · Class 9 · Tissues · Class 11 · Excretory Products (sweat)',
+ muscle:'Class 6 · Body Movements · Class 9 · Tissues (muscle tissue) · Class 11 · Locomotion and Movement',
+ skeleton:'Class 6 · Body Movements · Class 9 · Tissues (connective tissue) · Class 11 · Locomotion and Movement',
+ heart:'Class 7 · Transportation in Animals and Plants · Class 10 · Life Processes · Class 11 · Body Fluids and Circulation',
+ lungs:'Class 7 · Respiration in Organisms · Class 10 · Life Processes · Class 11 · Breathing and Exchange of Gases',
+ digestion:'Class 7 · Nutrition in Animals · Class 10 · Life Processes · Class 11 · Digestion and Absorption',
+ kidney:'Class 7 · Transportation in Animals and Plants (excretion) · Class 10 · Life Processes · Class 11 · Excretory Products and their Elimination',
+ brain:'Class 10 · Control and Coordination · Class 11 · Neural Control and Coordination',
+ senses:'Class 10 · Human Eye and the Colourful World (Physics) · Class 8 · Sound · Class 11 · Neural Control and Coordination',
+ glands:'Class 8 · Reaching the Age of Adolescence · Class 10 · Control and Coordination · Class 11 · Chemical Coordination and Integration',
+ repro:'Class 8 · Reproduction in Animals · Class 10 · How do Organisms Reproduce? · Class 12 · Human Reproduction; Reproductive Health'};
+const CUR={};
+function K(ids,a,c,dis,syl){ids.split(' ').forEach(id=>{CUR[id]={a,c,dis:dis||[],syl}})}
+/* ---- skin, muscles, skeleton ---- */
+K('skin','Skin is the body\'s outer covering. It keeps germs out, stops us losing water, feels touch, heat and pain, and helps keep us cool by making sweat.','Epidermis (stratified squamous, keratinised; melanocytes make melanin) lies over the dermis (collagen, blood vessels, sweat glands, sebaceous glands, receptors) and a fatty hypodermis. Sunlight converts a skin cholesterol derivative into vitamin D. Sweat evaporation removes heat and a little urea and salt.',['Eczema (dry, itchy skin)','Acne (blocked sebaceous glands)','Skin cancer from too much UV']);
+K('pectoralis deltoid biceps rectus quadriceps gastrocnemius trapezius gluteus','Muscles pull on bones to move the body. They work in pairs — one pulls while its partner relaxes. We can control these muscles at will.','Skeletal muscle is striated, voluntary and multinucleate. A fibre contracts when Ca²⁺ lets myosin heads bind actin and slide the thin filaments inward (sliding-filament theory); each sarcomere shortens between Z-lines. ATP powers the cross-bridges; creatine phosphate and anaerobic glycolysis (lactic acid) supply it in hard exercise. Muscles work as antagonistic pairs.',['Muscle cramps (fatigue, lactic acid)','Tetany (low blood Ca²⁺)','Muscular dystrophy (genetic)']);
+K('skull','The skull is a hard box of bones that protects the brain and shapes the face. Only the lower jaw can move.','8 cranial + 14 facial bones = 22 in the skull proper (29 with the hyoid and 6 ear ossicles). Cranial bones are joined by immovable fibrous joints called sutures. The foramen magnum lets the spinal cord pass out; two occipital condyles articulate with the atlas (C1).',['Skull fracture','Hydrocephalus (excess CSF)']);
+K('spine','The backbone is a stack of small bones called vertebrae. It holds the body upright, lets us bend and twist, and protects the spinal cord inside it.','Vertebral formula: 7 cervical + 12 thoracic + 5 lumbar + 1 sacrum (5 fused) + 1 coccyx (4 fused) = 26 bones in the adult. Discs of fibrocartilage act as shock absorbers. The neural canal houses the cord; C1 (atlas) and C2 (axis) form the pivot for nodding and turning the head.',['Slipped (herniated) disc','Scoliosis / kyphosis (abnormal curves)','Osteoporosis']);
+K('ribcage','The ribs form a cage around the heart and lungs. They move up and out when we breathe in.','12 pairs of ribs: 7 true (vertebrosternal), 3 false (vertebrochondral) and 2 floating. Each articulates with a thoracic vertebra behind; the thoracic cage = ribs + thoracic vertebrae + sternum. External intercostal muscles raise the ribs during inspiration.',['Rib fracture','Costochondritis']);
+K('sternum','The sternum, or breastbone, is the flat bone in the middle of the chest where the ribs join in front.','Three parts: manubrium, body and xiphoid process. Seven pairs of costal cartilages meet it. It is a site of red marrow, used for bone-marrow biopsy.',['Sternal fracture']);
+K('pelvis','The pelvis is the bowl-shaped bone at the hips. It carries the weight of the upper body and holds organs safe.','Each hip bone fuses ilium + ischium + pubis; the two meet at the pubic symphysis and join the sacrum behind, forming the pelvic girdle. The acetabulum is the socket for the femur\'s head. The female pelvis is wider and shallower to allow childbirth.',['Pelvic fracture','Hip dislocation']);
+K('clavicle','The collarbone and shoulder blade connect the arm to the body and let the arm swing in many directions.','The pectoral girdle: each half = clavicle + scapula. The glenoid cavity of the scapula holds the head of the humerus (ball-and-socket joint). The girdle does not directly attach to the vertebral column — it is held by muscles.',['Clavicle fracture (commonest after a fall)','Dislocated shoulder']);
+K('humerus','The humerus is the long bone of the upper arm. It joins the shoulder above and the elbow below.','Head fits the glenoid cavity (ball-and-socket joint); the lower end forms a hinge joint at the elbow with the radius and ulna. The radial nerve winds around its shaft, so mid-shaft breaks can damage it.',['Fracture of humerus']);
+K('forearm','The forearm has two bones, radius and ulna. They let us turn the palm up and down.','The radius lies on the thumb side, the ulna on the little-finger side. The pivot joint at the elbow lets the radius rotate over the ulna (pronation and supination). They articulate with the carpals at the wrist.',['Colles fracture (wrist)']);
+K('femur','The femur, in the thigh, is the longest and strongest bone in the body. It carries our weight when we walk and run.','Its ball-shaped head fits the pelvic acetabulum (ball-and-socket joint); its lower end forms the hinge-type knee joint with the tibia and patella. The neck of the femur is a common fracture site in the elderly. Long bones have a marrow cavity: red marrow makes blood cells, yellow marrow stores fat.',['Fracture of femoral neck','Osteoporosis','Arthritis']);
+K('tibia','The shin has two bones: the thick tibia in front and the thin fibula beside it. They hold up the leg and form the ankle.','The tibia bears body weight; the fibula mainly gives muscle attachment. Their lower ends form the ankle (hinge) joint with the talus. The knee joint is stabilised by cruciate ligaments and cushioned by menisci.',['Tibial fracture','Ligament tear (ACL)']);
+K('hand','Each hand has 27 small bones. Our thumb can touch every finger, which lets us hold, write and thread a needle.','Carpals (8) in two rows — scaphoid, lunate, triquetrum, pisiform; trapezium, trapezoid, capitate, hamate — then 5 metacarpals and 14 phalanges. The thumb\'s saddle joint at the first carpometacarpal gives opposition.',['Carpal tunnel syndrome (median nerve)','Scaphoid fracture']);
+K('foot','Each foot has 26 bones that form arches. The arches work like springs and help us stand, walk and run.','7 tarsals (calcaneus, talus, navicular, cuboid, 3 cuneiforms), 5 metatarsals and 14 phalanges. The medial longitudinal arch spreads load; the Achilles tendon attaches to the calcaneus.',['Flat foot','Plantar fasciitis']);
+/* ---- heart & vessels ---- */
+K('heart','The heart is a muscle pump about the size of your fist. It beats all day and night and pushes blood to every part of the body.','Four chambers: two atria and two ventricles, with the bicuspid (mitral) valve on the left and the tricuspid valve on the right, and semilunar valves at the aorta and pulmonary artery. The SA node (pacemaker) fires ≈ 70–75 times per minute; the cardiac cycle takes ≈ 0.8 s. Cardiac output = stroke volume × heart rate ≈ 70 mL × 72 ≈ 5 L/min. On the ECG, P = atrial depolarisation, QRS = ventricular depolarisation, T = repolarisation. Circulation is double and complete: pulmonary + systemic.',['Hypertension (high blood pressure)','Coronary artery disease / atherosclerosis','Heart attack (myocardial infarction)','Angina','Heart failure']);
+K('aorta','The aorta is the biggest tube that carries blood. Blood leaves the heart through it and goes out to the whole body.','The ascending aorta gives off the coronary arteries; the arch gives the brachiocephalic, left common carotid and left subclavian arteries; the descending aorta supplies the trunk. Elastic walls stretch with each beat and recoil to keep blood flowing smoothly between beats.',['Aneurysm (bulging wall)','Atherosclerosis']);
+K('vcava','The vena cava are the two large veins that bring used blood from the body back to the heart.','The superior vena cava drains the head, neck and arms; the inferior drains the trunk and legs. Both open into the right atrium. Veins have thinner walls and valves; arteries have thick elastic walls and no valves (except the semilunar valves at the heart).',['Deep-vein thrombosis']);
+K('pulm','These blood vessels join the heart to the lungs. Used blood goes to the lungs and fresh blood comes back.','Pulmonary artery: right ventricle → lungs, carries deoxygenated blood (the only artery that does). Four pulmonary veins: lungs → left atrium, carry oxygenated blood (the only veins that do). This is the pulmonary circulation.',['Pulmonary embolism','Pulmonary hypertension']);
+K('carotid','These arteries carry fresh blood up to the head, brain and arms.','The common carotid divides into the internal carotid (brain, eye) and external carotid (face, scalp). Carotid sinus baroreceptors monitor blood pressure and the pulse can be felt on the neck.',['Carotid stenosis → stroke']);
+K('legart','These arteries carry fresh blood down to the legs.','The abdominal aorta divides into common iliac arteries, which continue as the femoral arteries in the thigh. The femoral pulse is felt in the groin.',['Peripheral artery disease']);
+K('veins','Veins carry used blood back toward the heart. Tiny flaps inside them stop the blood from flowing backwards.','Veins have valves that prevent backflow; skeletal-muscle contraction pumps blood towards the heart. Veins hold ≈ 60 % of the blood volume (capacitance vessels).',['Varicose veins (faulty valves)','Deep-vein thrombosis']);
+/* ---- lungs & airway ---- */
+K('trachea','The trachea, or windpipe, is the tube that carries air from the nose and throat down into the chest.','≈ 10–12 cm long, held open by 16–20 C-shaped cartilage rings (incomplete at the back so food can pass in the oesophagus). Lined with ciliated, mucus-secreting epithelium that traps dust and sweeps it up (mucociliary escalator).',['Tracheitis','Foreign-body obstruction']);
+K('bronchi','The windpipe splits into two tubes, one for each lung. They keep branching into thinner and thinner tubes.','Trachea → 2 primary bronchi → secondary → tertiary bronchi → bronchioles → terminal bronchioles (conducting zone); respiratory bronchioles and alveolar ducts form the exchange zone. Smooth muscle in the bronchioles is controlled by the autonomic nervous system.',['Asthma (narrowed, inflamed airways)','Bronchitis']);
+K('lung-r lung-l','The lungs are two spongy bags in the chest. We breathe in oxygen through them and breathe out carbon dioxide.','Each lung is covered by a double pleura with pleural fluid. The right has 3 lobes, the left 2 (cardiac notch). ≈ 300 million alveoli give ≈ 70 m² of thin, moist surface for diffusion. Tidal volume ≈ 500 mL, vital capacity ≈ 3.5–4.5 L, residual volume ≈ 1.1–1.2 L. O₂ travels mostly bound to haemoglobin (oxyhaemoglobin); CO₂ travels ≈ 70 % as bicarbonate, 20–25 % as carbamino-haemoglobin and ≈ 7 % dissolved.',['Asthma','Emphysema (alveoli damaged — smoking)','Pneumonia','Tuberculosis','Silicosis / asbestosis (occupational)']);
+K('diaphragm','The diaphragm is a big dome-shaped muscle under the lungs. It moves down when we breathe in and up when we breathe out.','Breathing in (inspiration): the diaphragm contracts and flattens, external intercostal muscles lift the ribs → thoracic volume rises, intrapulmonary pressure falls below atmospheric, air enters. Normal expiration is passive recoil.',['Hiccups (spasm of diaphragm)','Hiatus hernia']);
+/* ---- digestion ---- */
+K('esophagus','The food pipe, or oesophagus, carries swallowed food from the throat to the stomach.','≈ 25 cm muscular tube. Waves of contraction called peristalsis push the bolus down; the gastro-oesophageal sphincter stops the stomach contents flowing back up. The epiglottis closes the glottis during swallowing.',['Acid reflux (GERD)']);
+K('stomach','The stomach is a stretchy bag. It churns food with strong acid and juices to turn it into a thick liquid.','Gastric glands: chief cells (pepsinogen), parietal/oxyntic cells (HCl and intrinsic factor), mucous neck cells (mucus). HCl (pH ≈ 1.5–2) kills germs and activates pepsinogen to pepsin, which breaks proteins into peptones. Mucus protects the lining. The semi-liquid chyme leaves through the pyloric sphincter.',['Acidity / peptic ulcer (Helicobacter pylori)','Gastritis','Vomiting']);
+K('liver','The liver is the biggest gland in the body. It makes bile to digest fats, stores food energy and cleans the blood.','Hepatic lobules of hepatocytes are covered by Glisson\'s capsule. Bile (bile salts, bile pigments bilirubin and biliverdin) emulsifies fats. The liver stores glycogen, makes plasma proteins, urea (ornithine cycle) and detoxifies drugs and alcohol. Bile reaches the duodenum via the common bile duct.',['Jaundice (bilirubin builds up)','Hepatitis','Cirrhosis (e.g. alcohol)']);
+K('gallbladder','The gallbladder is a small pouch under the liver that stores bile until we eat.','Stores and concentrates ≈ 30–50 mL of bile. The hormone cholecystokinin (CCK) makes it contract after a fatty meal; bile flows via the cystic duct into the common bile duct.',['Gallstones','Cholecystitis']);
+K('pancreas','The pancreas makes juices that help digest food. It also makes insulin, which controls sugar in the blood.','Mixed gland. Exocrine acini secrete pancreatic juice (trypsinogen, chymotrypsinogen, amylase, lipases, nucleases, bicarbonate). Endocrine Islets of Langerhans: α-cells → glucagon (raises blood sugar), β-cells → insulin (lowers it), δ-cells → somatostatin.',['Diabetes mellitus','Pancreatitis']);
+K('small-int','The small intestine is a very long coiled tube. Most digestion finishes here and the food is absorbed into the blood.','Duodenum, jejunum, ileum. The wall carries villi (each with a lacteal and capillaries) and microvilli (brush border), vastly increasing area. Brunner\'s glands and crypts of Lieberkühn secrete succus entericus; enterokinase activates trypsinogen. Carbohydrates → monosaccharides, proteins → amino acids, fats → fatty acids + glycerol (absorbed via lacteals).',['Diarrhoea','Malabsorption (coeliac disease)','Typhoid']);
+K('large-int','The large intestine takes back water from the leftover food. What is left is pushed out as waste.','Caecum (with vermiform appendix), colon (ascending, transverse, descending, sigmoid), rectum, anal canal. Absorbs water, electrolytes and some vitamins made by gut bacteria. Faeces are stored in the rectum; the anal sphincters control defaecation.',['Constipation','Appendicitis','Dysentery']);
+K('teeth','Teeth cut, tear and grind food. Children have 20 milk teeth, which are replaced by 32 permanent teeth.','Humans are diphyodont (two sets), heterodont (4 types) and thecodont (roots in sockets). Dental formula, per half-jaw: adult I 2/2, C 1/1, PM 2/2, M 3/3 = 32; milk teeth I 2/2, C 1/1, M 2/2 = 20. Enamel (calcium phosphate) is the hardest substance in the body.',['Dental caries (cavities)','Gum disease / pyorrhoea']);
+K('tongue','The tongue helps us taste, chew, swallow and speak.','A muscular organ attached by the frenulum. Papillae (filiform, fungiform, circumvallate) bear taste buds for sweet, sour, salty, bitter and umami. Saliva dissolves food so chemicals reach the receptors.',['Tongue-tie','Oral thrush']);
+K('salivary','Spit, or saliva, is made by these glands. It makes food wet and soft and starts to break starch down.','Three pairs: parotid, sub-lingual and sub-maxillary (submandibular). ≈ 1–1.5 L saliva/day, pH ≈ 6.8. Salivary amylase (ptyalin) converts starch to maltose; lysozyme kills bacteria; mucus lubricates the bolus.',['Mumps (parotid swelling)','Dry mouth']);
+/* ---- kidney ---- */
+K('kidney-r kidney-l','The two kidneys are bean-shaped. They clean the blood and remove waste and extra water as urine.','Each kidney has ≈ 1 million nephrons. Urine formation: glomerular filtration (GFR ≈ 125 mL/min ≈ 180 L/day), selective reabsorption in the PCT (glucose, amino acids, Na⁺, water), tubular secretion (H⁺, K⁺), and concentration by the counter-current mechanism of the loop of Henle and vasa recta. ADH, aldosterone (via the JG apparatus/RAAS) and ANF regulate it. Urine is ≈ 1–1.5 L/day, mostly water and urea.',['Kidney stones','Urinary-tract infection','Kidney failure → dialysis / transplant']);
+K('ureters','The ureters are two thin tubes that carry urine from the kidneys down to the bladder.','≈ 25–30 cm long muscular tubes; peristalsis moves urine to the bladder. Their oblique entry into the bladder acts as a one-way valve.',['Ureteric stone (renal colic)']);
+K('bladder','The bladder is a stretchy bag that stores urine until we go to the toilet.','Smooth-muscle detrusor wall; holds ≈ 400–600 mL. Micturition is a reflex: stretch receptors → spinal cord → detrusor contracts and the internal sphincter relaxes; voluntary control comes from the external sphincter and the brain.',['Cystitis (UTI)','Incontinence']);
+/* ---- brain & nerves ---- */
+K('cerebrum','The cerebrum is the biggest part of the brain. We use it to think, remember, learn, speak and decide.','Two hemispheres joined by the corpus callosum, with a folded grey-matter cortex (neurons) over white matter. Lobes: frontal, parietal, temporal, occipital. Association areas handle memory, language and reasoning; the forebrain also includes the thalamus and hypothalamus. The human brain has ≈ 86 billion neurons and weighs ≈ 1.3–1.4 kg.',['Stroke','Epilepsy','Alzheimer\'s disease','Parkinson\'s disease','Meningitis']);
+K('cerebellum','The cerebellum, at the back of the head, keeps us balanced and makes our movements smooth.','Hindbrain structure coordinating posture, balance and voluntary movement; receives input from the inner ear and muscles. It does not start movements — it fine-tunes them.',['Ataxia (clumsy, unsteady movement)']);
+K('brainstem','The brainstem joins the brain to the spinal cord. It controls breathing and heartbeat without our thinking about it.','Midbrain, pons and medulla oblongata. The medulla has centres for respiration, heartbeat, blood pressure and reflexes such as vomiting, coughing and sneezing. Together with the cerebellum, pons and medulla form the hindbrain.',['Brain-stem injury (life-threatening)']);
+K('spinal','The spinal cord is a thick cable of nerves inside the backbone. It carries messages between the brain and the body.','≈ 45 cm long, protected by vertebrae, meninges and CSF. Grey matter (butterfly-shaped, cell bodies) lies inside, white matter (axons) outside. 31 pairs of spinal nerves leave it. It is the centre of reflex actions — the reflex arc: receptor → sensory neuron → spinal cord → motor neuron → effector.',['Paralysis after spinal injury','Poliomyelitis']);
+K('nerves','Nerves are like wires that carry messages between the brain and every part of the body.','12 pairs of cranial and 31 pairs of spinal nerves. A neuron has dendrites, cell body and axon; an impulse is an electrochemical wave (action potential, resting potential ≈ −70 mV) that crosses synapses via neurotransmitters such as acetylcholine. Myelin sheath speeds conduction. Sensory (afferent) and motor (efferent) fibres.',['Sciatica','Neuritis','Carpal tunnel syndrome']);
+/* ---- senses ---- */
+K('eye','The eyes let us see. Light enters through the pupil and makes a picture at the back of the eye, and the brain understands it.','Cornea and lens refract light to form a real, inverted image on the retina; the brain re-inverts it. Rods (rhodopsin, dim light) and cones (three types, colour) convert light to impulses; the fovea has the sharpest vision; the blind spot has no photoreceptors. The ciliary muscles change the lens\' focal length (accommodation); the near point is ≈ 25 cm. Optics: myopia is corrected by a concave lens, hypermetropia by a convex lens, presbyopia by bifocals.',['Myopia (short-sight) & hypermetropia (long-sight)','Cataract (cloudy lens)','Night blindness (vitamin A)','Colour blindness','Conjunctivitis']);
+K('ear','The ears let us hear and keep our balance. Sound makes the eardrum shake and the shaking is sent on to the brain.','Outer ear → tympanic membrane → malleus, incus, stapes (amplify) → oval window → cochlea (organ of Corti: hair cells convert vibration to impulses) → auditory nerve. The Eustachian tube equalises pressure. The vestibular apparatus (utricle, saccule, semicircular canals) senses position and rotation. Audible range ≈ 20 Hz – 20 kHz.',['Otitis media (middle-ear infection)','Deafness','Vertigo']);
+/* ---- glands ---- */
+K('thyroid','The thyroid is a small gland in the neck. Its hormone helps control how fast the body uses energy and grows.','Makes thyroxine (T₄) and tri-iodothyronine (T₃), which need iodine and regulate BMR; calcitonin lowers blood calcium. Controlled by TSH from the pituitary (negative feedback).',['Goitre (iodine deficiency)','Hypothyroidism','Hyperthyroidism (Graves\' disease)','Cretinism']);
+K('thymus','The thymus helps the body fight germs by training special white blood cells. It is largest in children.','Primary lymphoid organ where T-lymphocytes mature; its hormone thymosin supports immunity. It degenerates with age, so older people have weaker immune responses.',['DiGeorge syndrome']);
+K('spleen','The spleen filters the blood and removes old red blood cells. It also helps fight germs.','Largest lymphoid organ; a secondary lymphoid organ with a reservoir of erythrocytes; destroys old RBCs (life ≈ 120 days). It houses lymphocytes that respond to blood-borne microbes.',['Splenomegaly (e.g. in malaria)','Rupture after injury']);
+K('adrenals','The adrenal glands sit on top of the kidneys. They release adrenaline, which gets the body ready for danger.','Cortex: cortisol (glucocorticoid), aldosterone (mineralocorticoid), sex steroids. Medulla: adrenaline and noradrenaline — the "emergency" or fight-or-flight hormones that raise heart rate, glucose and alertness.',['Addison\'s disease (low cortisol)','Cushing\'s syndrome (excess cortisol)']);
+K('pituitary','The pituitary is a pea-sized gland under the brain. It controls many other glands and growth.','Anterior (adenohypophysis): GH, prolactin, TSH, ACTH, LH, FSH. Posterior (neurohypophysis) stores and releases oxytocin and vasopressin (ADH), made in the hypothalamus. The hypothalamus sends releasing and inhibiting hormones to it through the portal system.',['Dwarfism (too little GH)','Gigantism / acromegaly (too much GH)','Diabetes insipidus (low ADH)']);
+K('pineal','The pineal is a tiny gland deep in the brain. It helps us know when to sleep and wake.','Secretes melatonin, which regulates the 24-hour (circadian) rhythm, sleep–wake cycle, body temperature and pigmentation; secretion rises in darkness.',['Sleep disorders / jet lag']);
+K('parathyroid','Four tiny glands behind the thyroid. They keep the right amount of calcium in the blood.','Secrete parathyroid hormone (PTH), a hypercalcaemic hormone: it acts on bones (releases Ca²⁺), kidneys (reabsorption) and, with vitamin D, on the gut. With calcitonin it maintains calcium homeostasis.',['Hypoparathyroidism → tetany','Hyperparathyroidism → weak bones']);
+/* ---- reproductive ---- */
+K('uterus','The uterus, or womb, is where a baby grows before birth.','Pear-shaped, three layers: perimetrium, myometrium (smooth muscle), endometrium (glandular, sheds in menstruation). The cervix opens into the vagina. After implantation the placenta forms; gestation ≈ 9 months.',['Fibroids','Endometriosis','Cervical cancer (HPV)']);
+K('ovaries','The ovaries make egg cells and female hormones.','Each ≈ 2–4 cm; produce an ovum roughly every 28 days (ovulation ≈ day 14) and secrete oestrogen and progesterone. At birth each ovary has many primary follicles; ≈ 60,000–80,000 remain at puberty. Fertilisation normally occurs in the ampulla of the fallopian tube.',['PCOS (polycystic ovarian syndrome)','Ovarian cyst']);
+K('prostate','A small gland in males that adds fluid to the sperm to make semen.','Accessory gland (with the seminal vesicles and bulbourethral glands). Its alkaline fluid supports sperm motility and makes ≈ 30 % of semen.',['Benign prostatic hyperplasia','Prostate cancer']);
+K('testes','The testes make sperm and the male hormone testosterone.','Lie in the scrotum, ≈ 2–2.5 °C below body temperature. Seminiferous tubules contain spermatogonia and Sertoli cells (nourish sperm); Leydig (interstitial) cells make testosterone under LH. Spermatogenesis takes ≈ 64–74 days.',['Cryptorchidism (undescended testis)','Infertility (low sperm count)']);
+K('larynx','The larynx, or voice box, is in the throat. Air passing the vocal cords makes our voice.','Cartilages: thyroid ("Adam\'s apple"), cricoid, arytenoids and the epiglottis. During swallowing the epiglottis covers the glottis. At puberty testosterone enlarges the male larynx, deepening the voice.',['Laryngitis','Vocal-cord nodules']);
+const CUR_CHECK=ORGANS.filter(o=>!CUR[o.id]).map(o=>o.id);
+
+/* ---- extra guided tours (steps follow the same schema as the original three) ---- */
+const EXTRA_TOURS=[
+ {id:'sound',name:'Follow a Sound',hi:'ध्वनि की यात्रा',sub:'Ear → cochlea → brain · Class 8 & 11',steps:[
+  {t:'1 · Collecting sound (ध्वनि संग्रह)',x:'The pinna funnels sound waves into the ear canal.',o:['ear'],part:['ear','pin']},
+  {t:'2 · The eardrum (कर्णपटह)',x:'Waves make the thin eardrum vibrate with the same frequency as the sound.',o:['ear'],part:['ear','drum']},
+  {t:'3 · Three tiny bones (अस्थिकाएँ)',x:'Malleus, incus and stapes pass the vibration across the middle ear and amplify it about 20 times.',o:['ear'],part:['ear','oss']},
+  {t:'4 · The cochlea (कर्णावर्त)',x:'Vibrations travel as waves in the fluid of the cochlea. Hair cells bend and make electrical signals.',o:['ear'],part:['ear','coc']},
+  {t:'5 · To the brain (मस्तिष्क तक)',x:'The auditory nerve carries the signals to the temporal lobe of the cerebrum, where they are understood as sound.',o:['ear','cerebrum'],part:['ear','an']}]},
+ {id:'light',name:'Follow Light',hi:'प्रकाश की यात्रा',sub:'Eye → retina → brain · Class 10 & 11',steps:[
+  {t:'1 · Cornea (कॉर्निया)',x:'Light first meets the cornea, which bends it most (about two-thirds of the focusing).',o:['eye'],part:['eye','cor']},
+  {t:'2 · Pupil and iris (पुतली)',x:'The iris muscles change the size of the pupil: smaller in bright light, larger in dim light.',o:['eye'],part:['eye','pup']},
+  {t:'3 · The lens (नेत्र लेंस)',x:'The lens fine-tunes the focus. Ciliary muscles make it thicker for near objects and thinner for far ones (accommodation).',o:['eye'],part:['eye','lens']},
+  {t:'4 · The retina (दृष्टिपटल)',x:'A real, inverted image forms on the retina. Rods work in dim light; cones give colour.',o:['eye'],part:['eye','ret']},
+  {t:'5 · Optic nerve to brain (दृक् तंत्रिका)',x:'The optic nerve carries the impulses to the occipital lobe of the cerebrum, which turns the image the right way up.',o:['eye','cerebrum'],part:['eye','on']}]},
+ {id:'reflex',name:'A Reflex Arc',hi:'प्रतिवर्ती क्रिया',sub:'Skin → spinal cord → muscle · Class 10 & 11',steps:[
+  {t:'1 · Receptor (संवेदी ग्राही)',x:'You touch something hot. Pain receptors in the skin are stimulated.',o:['skin']},
+  {t:'2 · Sensory neuron (संवेदी न्यूरॉन)',x:'A sensory (afferent) neuron carries the impulse along the arm nerve toward the spinal cord.',o:['nerves']},
+  {t:'3 · Spinal cord (मेरुरज्जु)',x:'In the spinal cord a relay neuron passes the message straight to a motor neuron — the brain is by-passed, so the response is very fast.',o:['spinal']},
+  {t:'4 · Motor neuron (चालक न्यूरॉन)',x:'The motor (efferent) neuron carries the command out along the nerve.',o:['nerves']},
+  {t:'5 · Effector (प्रभावक)',x:'The biceps contracts and the hand is pulled away. Only afterwards does the brain register the pain.',o:['biceps']}]},
+ {id:'hormone',name:'Hormones at Work',hi:'हार्मोन की यात्रा',sub:'Pituitary → glands → body · Class 8, 10 & 11',steps:[
+  {t:'1 · The control centre (नियंत्रण केंद्र)',x:'The hypothalamus talks to the pituitary, the "master gland", hanging beneath the brain.',o:['pituitary','cerebrum'],part:['pituitary','hyp']},
+  {t:'2 · Pituitary hormones (पीयूष)',x:'Growth hormone, TSH, ACTH, FSH and LH tell other glands what to do; the back lobe releases ADH and oxytocin.',o:['pituitary'],part:['pituitary','ant']},
+  {t:'3 · Thyroid and parathyroids (थायरॉइड)',x:'TSH makes the thyroid release thyroxine, which sets metabolic rate; the parathyroids keep calcium steady.',o:['thyroid','parathyroid']},
+  {t:'4 · Adrenals (अधिवृक्क)',x:'ACTH acts on the cortex; the medulla releases adrenaline in emergencies.',o:['adrenals']},
+  {t:'5 · Pancreas (अग्न्याशय)',x:'Insulin lowers blood sugar and glucagon raises it — negative feedback in action.',o:['pancreas']},
+  {t:'6 · Gonads (जनन ग्रंथियाँ)',x:'LH and FSH act on the testes and ovaries, which release the sex hormones that bring changes at puberty.',o:['testes','ovaries','uterus']}]},
+ {id:'urine',name:'Making Urine',hi:'मूत्र निर्माण',sub:'Kidney → ureter → bladder · Class 10 & 11',steps:[
+  {t:'1 · Blood is filtered (निस्यंदन)',x:'Blood flows into the kidneys. In each nephron the glomerulus filters water, glucose, salts and urea out of the blood.',o:['kidney-r','kidney-l'],cut:true},
+  {t:'2 · Useful things return (पुनरवशोषण)',x:'Along the tubule the body takes back all the glucose and most of the water and salts. Waste stays behind.',o:['kidney-r','kidney-l'],part:['kidney-r','med']},
+  {t:'3 · Urine drains (मूत्र प्रवाह)',x:'Urine collects in the renal pelvis and enters the ureters.',o:['ureters']},
+  {t:'4 · Storage (संग्रहण)',x:'The bladder stretches as it fills; the urge to urinate comes at about 200–300 mL.',o:['bladder'],cut:true}]}];
+
+/* ---- concept quiz bank (graded by class) ---- */
+const CQ=[
+ {l:'6',q:'Which organ pumps blood around the body?',o:['Heart','Stomach','Lung','Kidney'],x:'The heart is a muscular pump.',org:['heart']},
+ {l:'6',q:'How many permanent teeth does an adult normally have?',o:['32','20','28','36'],x:'32 permanent teeth replace the 20 milk teeth.',org:['teeth']},
+ {l:'6',q:'Which organs filter blood and make urine?',o:['Kidneys','Lungs','Liver','Spleen'],x:'The kidneys remove waste and extra water as urine.',org:['kidney-r','kidney-l']},
+ {l:'6',q:'Which bones protect the brain?',o:['Skull','Ribs','Pelvis','Sternum'],x:'The skull is a hard box around the brain.',org:['skull']},
+ {l:'6',q:'The black opening in the middle of the eye is called the…',o:['Pupil','Cornea','Retina','Lens'],x:'Light enters through the pupil.',org:['eye']},
+ {l:'6',q:'Which part of the ear vibrates when sound reaches it?',o:['Eardrum','Pinna','Cochlea','Eustachian tube'],x:'The eardrum vibrates with the sound.',org:['ear']},
+ {l:'6',q:'Where does the digestion of starch begin?',o:['Mouth','Stomach','Large intestine','Liver'],x:'Saliva contains amylase, which starts breaking starch down.',org:['salivary','tongue']},
+ {l:'6',q:'Which organs help us breathe in oxygen?',o:['Lungs','Kidneys','Intestines','Spleen'],x:'Gas exchange happens in the lungs.',org:['lung-r','lung-l']},
+ {l:'9',q:'Which blood vessels carry oxygenated blood from the lungs to the heart?',o:['Pulmonary veins','Pulmonary artery','Vena cava','Aorta'],x:'Pulmonary veins are the only veins that carry oxygen-rich blood.',org:['pulm']},
+ {l:'9',q:'What is the structural and functional unit of the kidney?',o:['Nephron','Neuron','Alveolus','Villus'],x:'Each kidney has about a million nephrons.',org:['kidney-r','kidney-l']},
+ {l:'9',q:'Which part of the eye provides most of the refraction of light?',o:['Cornea','Lens','Retina','Iris'],x:'The outer surface of the cornea bends light the most.',org:['eye']},
+ {l:'9',q:'Which part of the brain keeps posture and balance?',o:['Cerebellum','Cerebrum','Medulla','Pituitary'],x:'The cerebellum coordinates balance and smooth movement.',org:['cerebellum']},
+ {l:'9',q:'Which enzyme in saliva digests starch?',o:['Salivary amylase','Pepsin','Trypsin','Lipase'],x:'Salivary amylase turns starch into maltose.',org:['salivary']},
+ {l:'9',q:'A lack of iodine in the diet causes which condition?',o:['Goitre','Diabetes','Anaemia','Rickets'],x:'Iodine is needed to make thyroxine; its lack enlarges the thyroid.',org:['thyroid']},
+ {l:'9',q:'Which hormone lowers the level of sugar in the blood?',o:['Insulin','Glucagon','Adrenaline','Thyroxine'],x:'Insulin from the pancreas lowers blood glucose.',org:['pancreas']},
+ {l:'9',q:'What is the correct path of a reflex arc?',o:['Receptor → sensory neuron → spinal cord → motor neuron → effector','Receptor → motor neuron → brain → sensory neuron → effector','Effector → spinal cord → sensory neuron → receptor','Receptor → brain → spinal cord → effector'],x:'A reflex is processed in the spinal cord.',org:['spinal']},
+ {l:'11',q:'Which structure is the natural pacemaker of the heart?',o:['SA node','AV node','Bundle of His','Purkinje fibres'],x:'The sino-atrial node starts each heartbeat.',org:['heart']},
+ {l:'11',q:'In which form is most CO₂ carried in the blood?',o:['Bicarbonate ions','Carbamino-haemoglobin','Dissolved in plasma','Carboxyhaemoglobin'],x:'About 70 % is carried as HCO₃⁻.',org:['lung-r','lung-l']},
+ {l:'11',q:'Which cells of the gastric glands secrete HCl and intrinsic factor?',o:['Parietal (oxyntic) cells','Chief cells','Mucous neck cells','Goblet cells'],x:'Parietal cells make HCl and intrinsic factor; chief cells make pepsinogen.',org:['stomach']},
+ {l:'11',q:'The counter-current mechanism of the kidney involves…',o:['Loop of Henle and vasa recta','PCT and glomerulus','DCT and collecting duct only','Bowman\'s capsule and renal pelvis'],x:'It builds the medullary osmotic gradient that concentrates urine.',org:['kidney-r','kidney-l']},
+ {l:'11',q:'Which pair of hormones is released from the posterior pituitary?',o:['Oxytocin and vasopressin','GH and prolactin','TSH and ACTH','FSH and LH'],x:'They are made in the hypothalamus and released by the neurohypophysis.',org:['pituitary']},
+ {l:'11',q:'What is the dental formula of an adult human?',o:['2123 / 2123','2102 / 2102','3123 / 3123','2133 / 2133'],x:'Per half-jaw: I 2, C 1, PM 2, M 3 → 32 teeth in all.',org:['teeth']},
+ {l:'11',q:'Which cells of the testis secrete testosterone?',o:['Leydig (interstitial) cells','Sertoli cells','Spermatogonia','Cells of Brunner'],x:'Leydig cells respond to LH; Sertoli cells nourish developing sperm.',org:['testes']},
+ {l:'11',q:'In muscle contraction, Ca²⁺ binds to…',o:['Troponin','Myosin ATPase','Actin directly','Tropomyosin only'],x:'This moves tropomyosin and exposes the myosin-binding sites on actin.',org:['biceps']}];
+
+/* ===== Extra named muscles (filled with real meshes by j_real.js) · by Paras Pranav (PP Creations) ===== */
+const NOB=c=>{};
+mus('triceps','Triceps Brachii','त्रिशिरस्का पेशी','Three-headed muscle on the back of the upper arm. It straightens the elbow and is the antagonist of the biceps.','≈ 30 cm long','Elbow extension; pushing, throwing',[],NOB);
+mus('latissimus','Latissimus Dorsi','पृष्ठ चौड़ी पेशी','A broad, flat muscle of the back that pulls the arm down and back, as in climbing or swimming. It is one of the widest muscles in the body.','≈ 25 × 35 cm','Pulls the arm down and back; helps deep breathing',[],NOB);
+mus('serratus','Serratus Anterior','अग्र आरी पेशी','Saw-toothed muscle along the side of the ribcage that holds the shoulder blade against the chest wall and swings it forward when you punch or reach.','≈ 20 cm','Moves and steadies the scapula',[],NOB);
+mus('obliques','Abdominal Wall Muscles','उदर भित्ति पेशियाँ','Three layers of flat muscle (external oblique, internal oblique, transversus abdominis) that form the side walls of the abdomen, twist and bend the trunk, and hold the organs in.','≈ 1 cm thick','Trunk rotation, posture, abdominal pressure',[],NOB);
+mus('sartorius','Sartorius','सार्टोरियस','The longest muscle in the body, a thin strap running from the hip across the front of the thigh to the inner knee. It flexes the hip and knee, as when sitting cross-legged.','≈ 50 cm long','Hip and knee flexion; crossing the legs',[],NOB);
+mus('hamstrings','Hamstring Muscles','हैमस्ट्रिंग पेशियाँ','Three muscles on the back of the thigh (biceps femoris, semitendinosus, semimembranosus) that bend the knee and extend the hip. They are the partners of the quadriceps.','≈ 40 cm long','Knee flexion; running, sprinting',[],NOB);
+mus('tibialisant','Tibialis Anterior','अग्र जंघिका पेशी','Muscle along the front of the shin that lifts the foot upward (dorsiflexion) so the toes clear the ground when you walk.','≈ 25 cm long','Dorsiflexion; foot clearance in walking',[],NOB);
+mus('soleus','Soleus','सोलियस','A flat muscle under the gastrocnemius in the calf. It works all day to keep you standing upright and helps push blood from the leg back to the heart.','≈ 30 cm long','Plantar flexion; standing posture; venous return',[],NOB);
+mus('scm','Sternocleidomastoid','स्टर्नोक्लीडोमास्टॉइड','The strap-like muscle on each side of the neck from the breastbone and collarbone to the skull behind the ear. It turns and tilts the head.','≈ 15 cm long','Turns and tilts the head',[],NOB);
+mus('temporalis','Jaw-closing Muscles','जबड़ा बंद करने वाली पेशियाँ','Temporalis and medial pterygoid close the jaw for biting and chewing; together with the masseter they are among the strongest muscles for their size.','≈ 10 cm','Closing the jaw; chewing',[],NOB);
+mus('forearmflex','Forearm Muscles','अग्रबाहु की पेशियाँ','Muscles of the upper and lower arm that bend the elbow (brachialis, brachioradialis) and move the wrist and fingers. Their long tendons pull the fingers like cables.','≈ 25 cm long','Elbow, wrist and finger movement; grip',[],NOB);
+mus('rotator','Rotator Cuff','रोटेटर कफ','Four small muscles (supraspinatus, infraspinatus, teres minor, subscapularis) plus the teres major that hold the head of the humerus in its shallow socket and rotate the shoulder.','≈ 10 cm each','Stabilise and rotate the shoulder',[],NOB);
+mus('musc-other','Other Skeletal Muscles','अन्य कंकाल पेशियाँ','The remaining named muscles of the Z-Anatomy atlas, grouped by body region: face and neck, back, trunk, arms and legs. Each is a skeletal muscle attached to bone by tendons.','—','Movement, posture, heat',[],NOB);
+const MSYL=SYL.muscle;
+K('triceps','The triceps is on the back of your upper arm. When it pulls, your elbow straightens. It works opposite the biceps.','Three heads (long, lateral, medial) join one tendon on the olecranon of the ulna. As the prime extensor of the elbow it is the antagonist of the biceps and brachialis — an antagonistic pair.',['Tendon strain','Muscle cramp']);
+K('latissimus','The latissimus is the big flat muscle of your back. It pulls your arm down and back when you swim or climb.','Arises from the lower thoracic and lumbar vertebrae, iliac crest and lower ribs and inserts on the humerus; it extends, adducts and medially rotates the arm and assists forced expiration.',['Muscle strain']);
+K('serratus','This muscle runs along the side of your ribs and keeps your shoulder blade pressed to your chest.','Arises from the upper eight or nine ribs and inserts on the medial border of the scapula. It is supplied by the long thoracic nerve; damage causes a "winged scapula".',['Winged scapula']);
+K('obliques','These muscles form the side walls of your tummy. They help you bend, twist and hold your organs in place.','External oblique, internal oblique and transversus abdominis run in different directions like plywood layers, giving strength; they raise intra-abdominal pressure in coughing, defaecation and childbirth.',['Hernia (gut pushing through a weak wall)']);
+K('sartorius','The sartorius is the longest muscle in the body. It helps you sit cross-legged.','It crosses both the hip and the knee joint; it flexes, abducts and laterally rotates the hip and flexes the knee. It is named from the Latin sartor, "tailor".',['Muscle strain']);
+K('hamstrings','The hamstrings are at the back of your thigh. They bend your knee when you run.','Biceps femoris, semitendinosus and semimembranosus arise from the ischial tuberosity, extend the hip and flex the knee; they are the antagonists of the quadriceps and are injured often in sprinting.',['Hamstring strain']);
+K('tibialisant','This muscle is at the front of your shin. It lifts your foot so your toes do not drag on the ground.','It dorsiflexes and inverts the foot and is supplied by the deep fibular nerve. Weakness causes "foot drop".',['Shin splints','Foot drop']);
+K('soleus','The soleus is in your calf. It works whenever you stand, helping you stay upright.','A slow-twitch, fatigue-resistant postural muscle; together with the gastrocnemius it forms the triceps surae inserting through the Achilles tendon. Its contractions act as a "second heart" pumping venous blood upward.',['Deep vein thrombosis','Calf strain']);
+K('scm','This muscle on each side of your neck turns and tilts your head.','Arises from the sternum and clavicle, inserts on the mastoid process; one side turns the face to the opposite side, both together flex the neck. It is supplied by the accessory nerve (XI).',['Torticollis (wry neck)']);
+K('temporalis','These muscles close your jaw so you can bite and chew food.','The temporalis, masseter and medial pterygoid are elevators of the mandible supplied by the mandibular branch of the trigeminal nerve (V3).',['Lockjaw (tetanus)','Jaw joint pain']);
+K('forearmflex','These muscles of your arm bend the elbow and move your wrist and fingers.','Brachialis and brachioradialis flex the elbow; flexors on the front and extensors on the back of the forearm move the wrist and digits through long tendons held by retinacula.',['Tennis elbow','Carpal tunnel syndrome']);
+K('rotator','These small muscles keep the top of your arm bone snug in your shoulder socket while you move.','Supraspinatus, infraspinatus, teres minor and subscapularis form a cuff around the head of the humerus, stabilising the shallow glenohumeral joint; supraspinatus tears are the commonest shoulder injury.',['Rotator cuff tear','Frozen shoulder']);
+K('musc-other','Our body has more than 600 muscles. These are others you can look at; each is joined to bones by tendons.','About 640 named skeletal muscles make up 30–40 % of body mass. Each is a bundle of fascicles of multinucleate striated fibres wrapped by epimysium, perimysium and endomysium.',['Muscular dystrophy','Muscle cramp']);
+
+/* ===== Real anatomy layer · Marrow Body Atlas · by Paras Pranav (PP Creations) =====
+   Loads atlas.json + atlas.bin (real meshes from Z-Anatomy / BodyParts3D, CC-BY-SA) and swaps them in for the
+   procedural organs. Anything the dataset cannot supply (kidneys, female organs, cerebral cortex, spinal-cord sheath,
+   ear internals, skin) stays procedural and is labelled so in the credits. If loading fails the procedural atlas remains. */
+const RealAnatomy=(function(){
+'use strict';
+const R={data:null,bin:null,ok:false,objs:[],focus:null,info:{}};
+const MS=THREE.MathUtils;
+R.load=async function(base){base=base||'';
+ const [j,b]=await Promise.all([fetch(base+'atlas.json').then(r=>{if(!r.ok)throw new Error('json '+r.status);return r.json()}),
+  fetch(base+'atlas.bin.txt').then(r=>{if(!r.ok)throw new Error('bin '+r.status);return r.text()}).then(t=>{const s=atob(t.trim()),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u.buffer})]);
+ R.data=j;R.bin=b};
+
+/* ---------- geometry ---------- */
+function geo(M){const vc=M.vc,pos=new Float32Array(vc*3),q=new Uint16Array(R.bin,M.po,vc*3);
+ for(let v=0;v<vc;v++)for(let k=0;k<3;k++)pos[3*v+k]=M.mn[k]+q[3*v+k]/65535*M.sz[k];
+ const ix=M.i32?new Uint32Array(R.bin,M.io,M.ic):new Uint16Array(R.bin,M.io,M.ic);
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setIndex(new THREE.BufferAttribute(ix.slice(),1));g.computeVertexNormals();return g}
+
+/* ---------- colour ---------- */
+function hash(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0)/4294967295}
+function jit(hex,n,amt,hue){const c=new THREE.Color(hex),hsl={};c.getHSL(hsl);const t=hash(n);c.setHSL((hsl.h+(t-.5)*(hue||0)+1)%1,hsl.s,MS.clamp(hsl.l+(hash(n+'x')-.5)*amt,.05,.95));return '#'+c.getHexString()}
+const FIX=[ // [regex, colour, alpha, roughness]
+ [/^Left (atrium|ventricle)$/,'#c9423f'],[/^Right (atrium|ventricle)$/,'#a8486c'],[/papillary/,'#8c2b2b'],[/leaflet/,'#f0e2c4'],
+ [/coronary artery|interventricular artery|circumflex artery|inferolateral branch|septal branches/i,'#e24a48'],[/cardiac vein|coronary sinus|Inferior vein of left/i,'#4a6cc2'],
+ [/Pulmonary trunk|Bifurcation of pulmonary|pulmonary artery/i,'#4f66c6'],[/pulmonary vein/i,'#d8403f'],
+ [/^Cornea/,'#d9ecff',.28],[/^Iris/,'#6b8f5e'],[/^Lens/,'#f6efd0',.6],[/^Vitreous/,'#cfe6f5',.3],[/^Retina/,'#d9674a'],[/^Sclera/,'#f3efe9'],[/^Anterior chamber/,'#cfe6f5',.18],
+ [/^Optic nerve/,'#f2d36a'],
+ [/Tympanic membrane/,'#e8cfcf',.78],[/Malleus|Incus|Stapes/,'#e4d8bc'],
+ [/Thalamus/,'#d9a3ad'],[/Hypothalamus/,'#e39a82'],[/Hippocampus/,'#ebc3a3'],[/Corpus callosum/,'#f2e8d8'],[/Lateral ventricle|Third ventricle|Fourth ventricle|Aqueduct/,'#7ab4ec',.85],
+ [/Amygdal/,'#f0a35a'],[/Caudate/,'#d4a2c6'],[/Choroid/,'#b04a5c'],[/Midbrain/,'#d9b4a2'],[/^Pons/,'#d2a99c'],[/Medulla|Pyramid of medulla/,'#cba295'],
+ [/Culmen|Declive|Folium|Nodule|Pyramis|Tuber|Uvula of vermis|Central lobule|Lingula/,'#d99b84'],
+ [/Costal cartilage/,'#cfe2e8'],[/Intervertebral disc/,'#7fb0c8'],[/cartilage|Epiglottis/i,'#bcd7e3'],[/^Hyoid/,'#d6c7a3'],
+ [/Anterior horn of spinal cord/,'#b9a8bd'],[/Posterior horn of spinal cord/,'#a39ab5'],[/Cauda equina/,'#f2d36a'],
+ [/Uvula of palate/,'#d9737a'],[/Tongue/,'#d9737a'],
+ [/Gallbladder/,'#4f9a3f'],[/Bile duct|Pancreatic duct/,'#78b856'],[/Adenohypophysis/,'#e9b84d'],[/Neurohypophysis/,'#f0d283'],[/Pineal/,'#9a7ac8'],
+ [/Superior lobe of (right|left) lung|Middle lobe|Inferior lobe of (right|left) lung/,'#eba7a4',.55]];
+const CAT={bone:['#d6c7a3',.07],tooth:['#f3ecda',.03],mus:['#b4443a',.12],heart:['#c0413c',.05],art:['#d63e3e',.04],vein:['#3f62b0',.04],pulm:['#6a6fc0',.05],airway:['#e6b4aa',.04],lung:['#eba7a4',.02],
+ cartilage:['#bcd7e3',.05],organ:[null,.06],gland:[null,.05],tongue:['#d9737a',.03],brain:['#e0acb4',.05],nerve:['#f2d36a',.05],eye:['#efe9e1',.04],ear:['#e6d9c8',.04]};
+function colFor(o,M){for(const f of FIX)if(f[0].test(M.n))return [f[1],f[2]==null?1:f[2]];
+ const c=CAT[M.c]||CAT.organ;let base=c[0]||o.color;
+ if(M.n.startsWith('Other muscles'))base='#a8403a';
+ if(M.c==='mus'&&/tendon/i.test(M.n))base='#e8dcc0';
+ return [jit(base,M.n,c[1]*2,M.c==='mus'?.025:.01),M.c==='lung'?.55:1]}
+const BF=sh=>{sh.fragmentShader=sh.fragmentShader.replace('#include <dithering_fragment>','#include <dithering_fragment>\n if(!gl_FrontFacing){gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.72,.22,.25)*(.45+.9*dot(gl_FragColor.rgb,vec3(.3333))),.6);}')};
+
+function makeMesh(o,i){const M=R.data.meshes[i],cf=colFor(o,M),m=MAT(o,cf[0],{a:cf[1],r:M.c==='bone'||M.c==='tooth'?.5:M.c==='mus'?.7:.55,m:.02});
+ m.emissive=m.userData.base.clone();m.emissiveIntensity=0;if(cf[1]>=1)m.onBeforeCompile=BF;
+ const me=new THREE.Mesh(geo(M),m);me.frustumCulled=false;me.userData={oid:o.id,mi:i,name:M.n};if(cf[1]<1)me.renderOrder=3;R.objs[i]=me;return me}
+
+function bboxOf(idx){const b=new THREE.Box3();idx.forEach(i=>{const M=R.data.meshes[i];b.expandByPoint(new THREE.Vector3(M.mn[0],M.mn[1],M.mn[2]));b.expandByPoint(new THREE.Vector3(M.mn[0]+M.sz[0],M.mn[1]+M.sz[1],M.mn[2]+M.sz[2]))});return b}
+function meshByName(rx){const out=[];R.data.meshes.forEach((M,i)=>{if(rx.test(M.n))out.push(i)});return out}
+function verts(i){const M=R.data.meshes[i],q=new Uint16Array(R.bin,M.po,M.vc*3),out=new Float32Array(M.vc*3);for(let v=0;v<M.vc;v++)for(let k=0;k<3;k++)out[3*v+k]=M.mn[k]+q[3*v+k]/65535*M.sz[k];return out}
+
+/* ---------- swap one organ for its real meshes ---------- */
+function applyOrgan(o,D){
+ o.g.children.slice().forEach(ch=>{o.g.remove(ch);ch.traverse(n=>{if(n.geometry&&n.geometry.type!=='SphereGeometry')n.geometry.dispose()})});
+ o.mats=[];o.inner=new THREE.Group();o.inner.visible=false;o.g.add(o.inner);o.real=true;
+ const grp=new THREE.Group();grp.name=o.id+'-real';o.g.add(grp);
+ D.m.forEach(i=>grp.add(makeMesh(o,i)));
+ o.g.traverse(m=>{if(m.isMesh){m.userData.oid=o.id;m.frustumCulled=false}});
+ if(D.n){o.name=D.n;o.hi=D.hi||o.hi}
+ Object.entries(D.p||{}).forEach(([k,P])=>{let p=o.parts.find(x=>x.k===k);
+  if(!p){if(!P.n)return;p={k,n:P.n,hi:P.hi,d:P.d};o.parts.push(p)}
+  o.space=o.g;p.p=P.c.slice();p.r=P.r;p._m=P.m||[];p._real=true});
+}
+
+/* ---------- partFocus: dim everything but the chosen sub-part ---------- */
+R.partFocus=function(o,p){
+ if(R.focus){R.focus.forEach(me=>{const m=me.material;m.color.copy(m.userData.base);m.opacity=m.userData.a;m.transparent=m.userData.a<1;m.depthWrite=m.userData.a>.5;m.needsUpdate=true});R.focus=null}
+ if(!o||!p||!o.real||!p._m||!p._m.length)return;
+ const keep=new Set(p._m.map(i=>R.objs[i]).filter(Boolean));if(!keep.size)return;
+ const all=[];o.g.traverse(n=>{if(n.isMesh&&n.userData.mi!=null)all.push(n)});
+ keep.forEach(me=>{if(!all.includes(me))all.push(me)});R.focus=all;
+ all.forEach(me=>{const m=me.material;if(keep.has(me)){m.color.copy(m.userData.base).lerp(new THREE.Color('#ffd34d'),.45)}else{m.transparent=true;m.opacity=.14;m.depthWrite=false}m.needsUpdate=true})};
+
+/* ---------- procedural complements, placed against the real skeleton ---------- */
+function shiftGroup(o,target){const b=new THREE.Box3().setFromObject(o.g),c=b.getCenter(new THREE.Vector3());o.g.position.add(new THREE.Vector3(target[0]-c.x,target[1]-c.y,target[2]-c.z))}
+
+function vh(i,j,k){let h=(Math.imul(i,374761393)+Math.imul(j,668265263)+Math.imul(k,1274126177))|0;h=Math.imul(h^(h>>>13),1274126177);return ((h^(h>>>16))>>>0)/4294967295}
+function vn(x,y,z){const i=Math.floor(x),j=Math.floor(y),k=Math.floor(z),u=x-i,v=y-j,w=z-k,s=t=>t*t*(3-2*t),su=s(u),sv=s(v),sw=s(w),L=(a,b,t)=>a+(b-a)*t;
+ return L(L(L(vh(i,j,k),vh(i+1,j,k),su),L(vh(i,j+1,k),vh(i+1,j+1,k),su),sv),L(L(vh(i,j,k+1),vh(i+1,j,k+1),su),L(vh(i,j+1,k+1),vh(i+1,j+1,k+1),su),sv),sw)}
+function groove(x,y,z,S){const wx=(vn(x*1.7+9,y*1.7,z*1.7)-.5)*.7,wy=(vn(x*1.7,y*1.7+5,z*1.7)-.5)*.7,wz=(vn(x*1.7,y*1.7,z*1.7+3)-.5)*.7;
+ const n=vn((x+wx)*S,(y+wy)*S,(z+wz)*S);const r=1-Math.abs(2*n-1);return MS.smoothstep(r,.78,.97)}
+function buildCerebrumShell(o,D){ // stylised cortex fitted inside the real cranium (the real cortex mesh has no traceable licence)
+ const fr=bboxOf(meshByName(/^Frontal bone$/)),pa=bboxOf(meshByName(/^Parietal bone\./)),oc=bboxOf(meshByName(/^Occipital bone$/)),te=bboxOf(meshByName(/^Temporal bone\./));
+ const top=pa.max.y-.13,zf=fr.max.z-.2,zb=oc.min.z+.14,halfW=Math.min(pa.max.x,te.max.x)-.14;
+ const rz=(zf-zb)/2,cz=(zf+zb)/2,ry=.56,cy=top-ry,rx=halfW;
+ const mat=new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.72,metalness:0,side:THREE.DoubleSide});mat.userData.base=new THREE.Color('#ffffff');mat.userData.a=1;
+ mat.emissive=new THREE.Color('#d99ca4');mat.emissiveIntensity=0;mat.onBeforeCompile=BF;o.mats.push(mat);
+ [-1,1].forEach(s=>{const g=new THREE.SphereGeometry(1,128,96),p=g.attributes.position,col=new Float32Array(p.count*3),v=new THREE.Vector3();
+  const pale=new THREE.Color('#e9b4ba'),dark=new THREE.Color('#9c5460'),c=new THREE.Color();
+  for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);
+   const gr=groove(v.x+s*3.1,v.y,v.z,6.5)*.85+groove(v.x,v.y+2.2,v.z-s*1.9,13)*.35,d=-.075*Math.min(1,gr);
+   const m=1+d;let x=s*(.02+rx*.5)+v.x*m*rx*.5,y=v.y*m*ry,z=v.z*m*rz;
+   if(y<0)y*=.62;if(s*x<.02)x=s*.02;
+   p.setXYZ(i,x,cy+y,cz+z);c.copy(pale).lerp(dark,Math.min(1,gr));col[3*i]=c.r;col[3*i+1]=c.g;col[3*i+2]=c.b}
+  g.setAttribute('color',new THREE.BufferAttribute(col,3));g.computeVertexNormals();
+  const me=new THREE.Mesh(g,mat);me.frustumCulled=false;me.userData={oid:o.id,name:(s>0?'Left':'Right')+' cerebral hemisphere (model)'};o.g.add(me)});
+ const L={fl:[-.28,cy+.1,cz+rz*.62],pl:[-.3,cy+.36,cz-rz*.12],tl:[-.5,cy-.22,cz+rz*.18],ol:[-.26,cy+.08,cz-rz*.82]};
+ o.parts.forEach(p=>{if(L[p.k]){p.p=L[p.k];p.r=.26}});
+ R.info.brain={cy,cz,rz,rx};o.cutX=-.14}
+
+function buildSpinal(o,D){ // cord sheath along the real vertebral canal; grey-matter horns are real meshes
+ const pts=[];for(let n=3;n<=7;n++){const i=meshByName(new RegExp('^Vertebra C'+n+'$'))[0];if(i!=null)pts.push(i)}
+ const names=['Atlas \\(C1\\)','Axis \\(C2\\)'].map(s=>meshByName(new RegExp('^'+s+'$'))[0]);
+ const list=[...names];for(let n=3;n<=7;n++)list.push(meshByName(new RegExp('^Vertebra C'+n+'$'))[0]);for(let n=1;n<=12;n++)list.push(meshByName(new RegExp('^Vertebra T'+n+'$'))[0]);for(let n=1;n<=2;n++)list.push(meshByName(new RegExp('^Vertebra L'+n+'$'))[0]);
+ const path=[];list.filter(i=>i!=null).forEach(i=>{const M=R.data.meshes[i];const zf=M.mn[2]+M.sz[2],zb=M.mn[2];path.push([0,M.mn[1]+M.sz[1]*.5,zf-(zf-zb)*.42])});
+ const br=bboxOf(meshByName(/^Medulla oblongata\./));path.unshift([0,br.min.y+.05,path[0][2]+.0]);
+ const top=path[0];path.sort((a,b)=>b[1]-a[1]);
+ const c=new THREE.CatmullRomCurve3(path.map(p=>new THREE.Vector3(p[0],p[1],p[2])),false,'catmullrom',.4);
+ const m=MAT(o,'#f1e6c4',{a:.5,r:.5});m.emissive=m.userData.base.clone();m.emissiveIntensity=0;
+ const g=new THREE.TubeGeometry(c,160,.06,14,false),p=g.attributes.position,t=new THREE.Vector3(),q=new THREE.Vector3(),seg=160,rs=14;
+ for(let i=0;i<=seg;i++){const u=i/seg,ctr=c.getPointAt(u);const f=1+.32*Math.exp(-Math.pow((u-.13)/.06,2))+.22*Math.exp(-Math.pow((u-.82)/.06,2));
+  for(let j=0;j<=rs;j++){const k=i*(rs+1)+j;t.fromBufferAttribute(p,k);q.copy(t).sub(ctr).multiplyScalar(f).add(ctr);p.setXYZ(k,q.x,q.y,q.z)}}
+ g.computeVertexNormals();const me=new THREE.Mesh(g,m);me.frustumCulled=false;me.renderOrder=2;me.userData={oid:o.id,name:'Spinal cord'};o.g.add(me);
+ const P=(u)=>c.getPointAt(MS.clamp(u,0,1));
+ o.parts.forEach(p=>{const u={cer:.12,tho:.5,lum:.84}[p.k];if(u!=null){const w=P(u);p.p=[w.x,w.y,w.z];p.r=.16}});
+ R.info.cord=c}
+
+function buildEarInternals(o){ // pinna, canal, cochlea, canals: procedural; ossicles + eardrum are real
+ const mal=bboxOf(meshByName(/^Malleus\.l$/)),ctr=mal.getCenter(new THREE.Vector3()),tm=bboxOf(meshByName(/^Tympanic membrane\.l$/)).getCenter(new THREE.Vector3());
+ const grp=new THREE.Group(),skin=MAT(o,'#e3b098',{r:.7}),fl=MAT(o,'#7fb6e0',{a:.85,r:.3}),nv=MAT(o,'#f2d36a',{r:.5});
+ [skin,fl,nv].forEach(m=>{m.emissive=m.userData.base.clone();m.emissiveIntensity=0});
+ const hole=tm.clone(),ear=hole.clone().add(new THREE.Vector3(.5,.04,0));
+ const canal=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([hole.clone(),hole.clone().add(new THREE.Vector3(.16,-.01,.03)),hole.clone().add(new THREE.Vector3(.34,-.02,.02)),ear]),20,.05,10,false),skin);
+ grp.add(canal);
+ // pinna: shallow cup with a curled helix rim, flaring slightly from the head
+ const pin=new THREE.Group(),Rz=.2,Ry=.34;
+ const cup=new THREE.Mesh(new THREE.SphereGeometry(1,28,20,0,Math.PI*2,0,Math.PI*.5),skin);cup.rotation.z=-Math.PI/2;cup.scale.set(.07,Ry*.92,Rz*.92);pin.add(cup);
+ const pts=[];for(let i=0;i<=40;i++){const a=-.45*Math.PI+i/40*1.75*Math.PI;pts.push(new THREE.Vector3(.06,Math.sin(a)*Ry*.98,Math.cos(a)*Rz*.98))}
+ pin.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),60,.034,8,false),skin));
+ const lobe=new THREE.Mesh(new THREE.SphereGeometry(.06,14,10),skin);lobe.position.set(.04,-Ry*.95,-.02);pin.add(lobe);
+ const trag=new THREE.Mesh(new THREE.SphereGeometry(.04,10,8),skin);trag.position.set(.03,-.04,Rz*.45);pin.add(trag);
+ pin.position.set(ear.x+.03,ear.y+.02,ear.z-.1);pin.rotation.y=-.3;grp.add(pin);
+ // cochlea (snail) + semicircular canals + auditory nerve medial to the ossicles
+ const cc=ctr.clone().add(new THREE.Vector3(-.18,-.06,.07)),cp=[];
+ for(let i=0;i<=60;i++){const a=i/60*Math.PI*5,r=.1*(1-i/60*.75);cp.push(new THREE.Vector3(cc.x-i/60*.09,cc.y+Math.sin(a)*r,cc.z+Math.cos(a)*r))}
+ const coc=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(cp),120,.045,10,false),fl);grp.add(coc);
+ const sc=ctr.clone().add(new THREE.Vector3(-.16,.08,-.12));
+ [[0,0,0],[Math.PI/2,0,0],[0,Math.PI/2,.9]].forEach((rot,k)=>{const t=new THREE.Mesh(new THREE.TorusGeometry(.085,.016,8,28),fl);t.position.copy(sc).add(new THREE.Vector3(k*.006,k*.006,0));t.rotation.set(rot[0],rot[1],rot[2]);grp.add(t)});
+ grp.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([cc.clone().add(new THREE.Vector3(-.05,0,0)),cc.clone().add(new THREE.Vector3(-.2,.04,-.1)),cc.clone().add(new THREE.Vector3(-.36,.06,-.2))]),12,.018,6,false),nv));
+ grp.traverse(m=>{if(m.isMesh){m.userData.oid=o.id;m.userData.name='Ear structure (model)';m.frustumCulled=false}});
+ o.g.add(grp);const gr=grp.clone(true);gr.scale.x=-1;o.g.add(gr);
+ o.parts.forEach(p=>{const v={pin:[pin.position.x+.05,pin.position.y,pin.position.z],can:[(hole.x+ear.x)/2,hole.y,hole.z],coc:[cc.x-.04,cc.y,cc.z],sc:[sc.x,sc.y,sc.z],an:[cc.x-.3,cc.y+.05,cc.z-.15]}[p.k];if(v){p.p=v;p.r=.1}});
+ o.cutX=ctr.x-.02;o.cutBox=new THREE.Box3(ctr.clone().add(new THREE.Vector3(-.5,-.4,-.4)),ctr.clone().add(new THREE.Vector3(.6,.4,.4)))}
+
+function placeKidneys(){const A={},U={};
+ ['l','r'].forEach(s=>{const a=meshByName(new RegExp('^Suprarenal gland\\.'+s+'$'))[0];if(a!=null)A[s]=bboxOf([a]).getCenter(new THREE.Vector3())});
+ [['kidney-r','r',-1],['kidney-l','l',1]].forEach(([id,s,sg])=>{const o=BYID[id];if(!o||!A[s])return;
+  const dy=s==='r'?-.12:0;shiftGroup(o,[A[s].x+sg*.28,A[s].y-.62+dy,A[s].z-.04]);o.model=true})}
+function placePelvicFemale(){const bl=R.data.organs.bladder;if(!bl)return;const b=bboxOf(bl.m),top=b.max.y,cz=(b.min.z+b.max.z)/2;
+ const u=BYID.uterus,ov=BYID.ovaries;if(u){shiftGroup(u,[0,top+.12,cz-.18]);u.model=true}if(ov){shiftGroup(ov,[0,top+.2,cz-.2]);ov.model=true}}
+
+/* ---------- skin: surface-nets over a dilated, blurred occupancy field of bones + muscles ---------- */
+function buildSkin(o){
+ const src=[];R.data.meshes.forEach((M,i)=>{if(M.c==='bone'||M.c==='mus'||M.c==='tooth')src.push(i)});
+ const B=new THREE.Box3();src.forEach(i=>{const M=R.data.meshes[i];B.expandByPoint(new THREE.Vector3(M.mn[0],M.mn[1],M.mn[2]));B.expandByPoint(new THREE.Vector3(M.mn[0]+M.sz[0],M.mn[1]+M.sz[1],M.mn[2]+M.sz[2]))});
+ const h=.085,pad=.5,x0=B.min.x-pad,y0=Math.max(0,B.min.y-pad),z0=B.min.z-pad,nx=Math.ceil((B.max.x+pad-x0)/h)+1,ny=Math.ceil((B.max.y+pad-y0)/h)+1,nz=Math.ceil((B.max.z+pad-z0)/h)+1;
+ let f=new Float32Array(nx*ny*nz);const I=(x,y,z)=>x+nx*(y+ny*z);
+ const put=(x,y,z)=>{const a=Math.round((x-x0)/h),b=Math.round((y-y0)/h),c=Math.round((z-z0)/h);if(a>=0&&b>=0&&c>=0&&a<nx&&b<ny&&c<nz)f[I(a,b,c)]=1};
+ src.forEach(i=>{const M=R.data.meshes[i],P=verts(i),ix=M.i32?new Uint32Array(R.bin,M.io,M.ic):new Uint16Array(R.bin,M.io,M.ic);
+  for(let t=0;t<ix.length;t+=3){const a=ix[t]*3,b=ix[t+1]*3,c=ix[t+2]*3;
+   const A=[P[a],P[a+1],P[a+2]],Bq=[P[b],P[b+1],P[b+2]],C=[P[c],P[c+1],P[c+2]];
+   for(let u=0;u<=3;u++)for(let w=0;w<=3-u;w++){const v=3-u-w;put((A[0]*u+Bq[0]*w+C[0]*v)/3,(A[1]*u+Bq[1]*w+C[1]*v)/3,(A[2]*u+Bq[2]*w+C[2]*v)/3)}}});
+ // dilate (chebyshev radius r), then blur
+ const dil=(src,r)=>{const out=new Float32Array(src.length);const tmp=new Float32Array(src.length);
+  for(let z=0;z<nz;z++)for(let y=0;y<ny;y++)for(let x=0;x<nx;x++){let m=0;for(let k=-r;k<=r&&!m;k++){const xx=x+k;if(xx>=0&&xx<nx&&src[I(xx,y,z)])m=1}tmp[I(x,y,z)]=m}
+  for(let z=0;z<nz;z++)for(let y=0;y<ny;y++)for(let x=0;x<nx;x++){let m=0;for(let k=-r;k<=r&&!m;k++){const yy=y+k;if(yy>=0&&yy<ny&&tmp[I(x,yy,z)])m=1}out[I(x,y,z)]=m}
+  for(let z=0;z<nz;z++)for(let y=0;y<ny;y++)for(let x=0;x<nx;x++){let m=0;for(let k=-r;k<=r&&!m;k++){const zz=z+k;if(zz>=0&&zz<nz&&out[I(x,y,zz)])m=1}tmp[I(x,y,z)]=m}return tmp};
+ const blur=(s,r)=>{const t=new Float32Array(s.length),o2=new Float32Array(s.length),n=2*r+1;
+  for(let z=0;z<nz;z++)for(let y=0;y<ny;y++)for(let x=0;x<nx;x++){let a=0;for(let k=-r;k<=r;k++){const xx=x+k;if(xx>=0&&xx<nx)a+=s[I(xx,y,z)]}t[I(x,y,z)]=a/n}
+  for(let z=0;z<nz;z++)for(let y=0;y<ny;y++)for(let x=0;x<nx;x++){let a=0;for(let k=-r;k<=r;k++){const yy=y+k;if(yy>=0&&yy<ny)a+=t[I(x,yy,z)]}o2[I(x,y,z)]=a/n}
+  for(let z=0;z<nz;z++)for(let y=0;y<ny;y++)for(let x=0;x<nx;x++){let a=0;for(let k=-r;k<=r;k++){const zz=z+k;if(zz>=0&&zz<nz)a+=o2[I(x,y,zz)]}t[I(x,y,z)]=a/n}return t};
+ f=dil(f,2);f=blur(f,2);f=blur(f,1);
+ // fill the torso/head interior is already solid (organs lie inside the dilated muscle shell); fill holes along z by closing
+ const iso=.5,vid=new Int32Array((nx-1)*(ny-1)*(nz-1)).fill(-1),pos=[],idx=[];
+ const CI=(x,y,z)=>x+(nx-1)*(y+(ny-1)*z);const cor=[[0,0,0],[1,0,0],[0,1,0],[1,1,0],[0,0,1],[1,0,1],[0,1,1],[1,1,1]],edges=[[0,1],[2,3],[4,5],[6,7],[0,2],[1,3],[4,6],[5,7],[0,4],[1,5],[2,6],[3,7]];
+ for(let z=0;z<nz-1;z++)for(let y=0;y<ny-1;y++)for(let x=0;x<nx-1;x++){const v=[];let mask=0;for(let k=0;k<8;k++){const q=f[I(x+cor[k][0],y+cor[k][1],z+cor[k][2])];v.push(q);if(q>iso)mask|=1<<k}
+  if(mask===0||mask===255)continue;let sx=0,sy=0,sz=0,n=0;
+  for(const e of edges){const a=v[e[0]],b=v[e[1]];if((a>iso)!==(b>iso)){const t=(iso-a)/(b-a);sx+=cor[e[0]][0]+(cor[e[1]][0]-cor[e[0]][0])*t;sy+=cor[e[0]][1]+(cor[e[1]][1]-cor[e[0]][1])*t;sz+=cor[e[0]][2]+(cor[e[1]][2]-cor[e[0]][2])*t;n++}}
+  vid[CI(x,y,z)]=pos.length/3;pos.push(x0+(x+sx/n)*h,y0+(y+sy/n)*h,z0+(z+sz/n)*h)}
+ const quad=(a,b,c,d,flip)=>{if(a<0||b<0||c<0||d<0)return;if(flip)idx.push(a,c,b,a,d,c);else idx.push(a,b,c,a,c,d)};
+ for(let z=1;z<nz-1;z++)for(let y=1;y<ny-1;y++)for(let x=1;x<nx-1;x++){const s0=f[I(x,y,z)]>iso;
+  let s1=f[I(x+1,y,z)]>iso;if(s0!==s1)quad(vid[CI(x,y-1,z-1)],vid[CI(x,y,z-1)],vid[CI(x,y,z)],vid[CI(x,y-1,z)],!s0);
+  s1=f[I(x,y+1,z)]>iso;if(s0!==s1)quad(vid[CI(x-1,y,z-1)],vid[CI(x-1,y,z)],vid[CI(x,y,z)],vid[CI(x,y,z-1)],!s0);
+  s1=f[I(x,y,z+1)]>iso;if(s0!==s1)quad(vid[CI(x-1,y-1,z)],vid[CI(x,y-1,z)],vid[CI(x,y,z)],vid[CI(x-1,y,z)],!s0)}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();
+ const m=MAT(o,'#e8b9a0',{a:.16,r:.8});m.emissive=m.userData.base.clone();m.emissiveIntensity=0;
+ const me=new THREE.Mesh(g,m);me.frustumCulled=false;me.userData={oid:o.id,name:'Skin envelope (model)'};
+ o.g.children.slice().forEach(ch=>{o.g.remove(ch)});o.mats=[m];o.g.add(me);o.real=false;
+ // surface probe for part markers
+ const front=(x,y)=>{for(let z=nz-2;z>0;z--){if(f[I(Math.round((x-x0)/h),Math.round((y-y0)/h),z)]>iso)return z0+z*h}return 1};
+ const pp={epi:[.7,13.1],der:[.5,11.5],hyp:[.9,9.6]};o.parts.forEach(p=>{const q=pp[p.k];if(q){p.p=[q[0],q[1],front(q[0],q[1])+.02];p.r=.3}});
+ R.info.skinTris=idx.length/3}
+
+/* ---------- main entry ---------- */
+R.apply=function(ORGANS,BYID_){const D=R.data,t0=performance.now();
+ Object.entries(D.organs).forEach(([id,od])=>{const o=BYID_[id];if(!o){console.warn('RealAnatomy: no organ',id);return}applyOrgan(o,od)});
+ const o=BYID_;
+ // procedural complements
+ try{buildCerebrumShell(o.cerebrum)}catch(e){console.error('cerebrum',e)}
+ try{buildSpinal(o.spinal,D.organs.spinal)}catch(e){console.error('spinal',e)}
+ try{buildEarInternals(o.ear)}catch(e){console.error('ear',e)}
+ try{placeKidneys()}catch(e){console.error('kidney',e)}
+ try{placePelvicFemale()}catch(e){console.error('female',e)}
+ try{buildSkin(o.skin)}catch(e){console.error('skin',e)}
+ try{const cc=D.organs.eye.p.cor.c;o.eye.cutX=cc[0];o.eye.cutBox=new THREE.Box3(new THREE.Vector3(cc[0]-.3,cc[1]-.3,cc[2]-.45),new THREE.Vector3(cc[0]+.3,cc[1]+.3,cc[2]+.2))}catch(e){}
+ ['kidney-r','kidney-l','uterus','ovaries','cerebrum','spinal','skin'].forEach(id=>{if(o[id])o[id].model=true});
+ R.ok=true;R.info.ms=Math.round(performance.now()-t0)};
+return R})();
+
+/* ===== Scene, interaction, UI, tours & quiz · Marrow Body Atlas by Paras Pranav (PP Creations) ===== */
+(function(){
+'use strict';
+const $=s=>document.querySelector(s);
+const disp=o=>`${o.name} <span class="hi">(${o.hi})</span>`;
+const plain=o=>`${o.name} (${o.hi})`;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+if(typeof THREE==='undefined'||!THREE.OrbitControls){$('#loading').innerHTML='Could not load Three.js from the CDN. Please check your connection and reload.';return}
+
+/* ---------- renderer / scene ---------- */
+const cv=$('#cv'),center=$('#center');
+const renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));renderer.localClippingEnabled=true;renderer.setClearColor(0x000000,0);
+const scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(35,1,.1,200);
+const controls=new THREE.OrbitControls(camera,cv);
+controls.enableDamping=true;controls.dampingFactor=.09;controls.minDistance=.45;controls.maxDistance=60;controls.screenSpacePanning=true;controls.rotateSpeed=.8;
+scene.add(new THREE.HemisphereLight(0xffffff,0x9aa4b2,.62));
+const key=new THREE.DirectionalLight(0xffffff,.8);key.position.set(6,16,14);scene.add(key);
+const fill=new THREE.DirectionalLight(0xdfe9ff,.4);fill.position.set(-9,6,-10);scene.add(fill);
+const rim=new THREE.DirectionalLight(0xffffff,.25);rim.position.set(0,-6,8);scene.add(rim);
+const root=new THREE.Group();scene.add(root);
+{const cn=document.createElement('canvas');cn.width=cn.height=128;const x=cn.getContext('2d'),g=x.createRadialGradient(64,64,4,64,64,64);g.addColorStop(0,'rgba(0,0,0,.28)');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(0,0,128,128);
+ const sh=new THREE.Mesh(new THREE.PlaneGeometry(9,9),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(cn),transparent:true,depthWrite:false}));sh.rotation.x=-Math.PI/2;sh.position.y=.02;scene.add(sh)}
+
+buildAll(root);
+ORGANS.forEach(o=>o.mats.forEach(m=>{m.emissive=m.userData.base.clone();m.emissiveIntensity=0}));
+ORGANS.forEach(o=>{o.glow=0;o.box=new THREE.Box3().setFromObject(o.g)});
+[['testes','m'],['prostate','m'],['uterus','f'],['ovaries','f']].forEach(([id,x])=>{if(BYID[id])BYID[id].sex=x});
+function syncSex(){document.querySelectorAll('#sexRow [data-sx]').forEach(b=>b.classList.toggle('on',b.dataset.sx===S.sex))}
+
+/* ---------- state ---------- */
+const S={sel:null,hover:null,iso:false,isoBefore:false,cut:null,sysOn:{},tour:null,quiz:null,dim:null,flash:new Set(),marker:null,part:null,tween:null,hideStruct:false,level:'9',labels:false,lbl:[],sex:'m',hitName:'',xray:null};
+SYSTEMS.forEach(s=>S.sysOn[s.id]=s.on);
+
+function isVis(obj){for(let p=obj;p;p=p.parent)if(!p.visible)return false;return true}
+function applyVis(){ORGANS.forEach(o=>{let v=S.sysOn[o.sys];if(o.sex&&o.sex!==S.sex)v=false;if(S.hideStruct&&(o.sys==='skin'||o.sys==='muscle'))v=false;if(S.iso&&S.sel)v=v&&o.id===S.sel.id;if(S.dim&&S.hideStruct&&S.dim.has(o.id))v=true;o.g.visible=v});}
+function applyDim(){if(!S.sel)S.xray=null;ORGANS.forEach(o=>{const dim=(S.dim&&!S.dim.has(o.id))||(!S.dim&&S.xray&&!S.xray.has(o.id));o.mats.forEach(m=>{const a=m.userData.a;if(dim){m.transparent=true;m.opacity=Math.min(a,S.dim?.1:(o.sys==='skin'?.035:o.sys==='muscle'?.055:.1));m.depthWrite=false}else{m.opacity=a;m.transparent=a<1;m.depthWrite=a>.5}m.needsUpdate=true})})}
+
+/* ---------- camera ---------- */
+const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+function flyTo(pos,tgt,ms){S.tween={t0:performance.now(),d:ms||900,fp:camera.position.clone(),tp:pos.clone(),ft:controls.target.clone(),tt:tgt.clone()}}
+controls.addEventListener('start',()=>{S.tween=null;document.querySelectorAll('#camBar [data-v]').forEach(b=>b.classList.remove('on'))});
+function fitDist(w,h){const t=Math.tan(camera.fov*Math.PI/360),a=camera.aspect;return Math.max(h/2/t,w/2/(t*a))*1.12}
+const DIRS={front:V(0,.02,1),side:V(1,.02,0),back:V(0,.02,-1),whole:V(.28,.06,1).normalize()};
+function view(name){const d=DIRS[name].clone().normalize(),dist=fitDist(6.8,19.5);flyTo(V(0,9.1,0).addScaledVector(d,dist),V(0,9.1,0),950);
+ document.querySelectorAll('#camBar [data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===name))}
+const BACKS=new Set(['trapezius','gluteus','spinal','gastrocnemius','cerebellum','spine','triceps','latissimus','hamstrings','soleus','rotator']);
+function boxOf(ids){const b=new THREE.Box3();ids.forEach(id=>b.union(BYID[id].box));return b}
+function focusBox(b,dirName,pad){const c=b.getCenter(V(0,0,0)),s=b.getSize(V(0,0,0));const d=(DIRS[dirName||'whole']).clone().normalize();
+ if(!dirName||dirName==='whole')d.set(.22,.1,1).normalize();
+ const dist=Math.max(fitDist(Math.max(s.x,s.z*.6),s.y)*(pad||1.5),1.25);flyTo(c.clone().addScaledVector(d,dist),c,950)}
+function focusOrgan(o){const dir=o.cut==='x'?'side':BACKS.has(o.id)?'back':null;focusBox(o.box,dir,o.sys==='skin'?1:1.35)}
+
+/* ---------- glow / markers ---------- */
+function setMarker(o,p){clearMarker();RealAnatomy.partFocus(o,p);const w=o.space.localToWorld(V(p.p[0],p.p[1],p.p[2]));const g=new THREE.Group();g.position.copy(w);
+ const m1=new THREE.Mesh(SPH,new THREE.MeshBasicMaterial({color:0xfacc15,transparent:true,opacity:.5,depthTest:false,depthWrite:false}));const m2=new THREE.Mesh(new THREE.TorusGeometry(1,.06,8,32),new THREE.MeshBasicMaterial({color:0xf59e0b,transparent:true,opacity:.9,depthTest:false}));
+ m1.renderOrder=m2.renderOrder=50;m1.scale.setScalar((p.r||.2)*.7);m2.scale.setScalar((p.r||.2)*1.1);g.add(m1,m2);g.userData={m1,m2,r:p.r||.2};scene.add(g);S.marker=g;return w}
+function clearMarker(){RealAnatomy.partFocus(null);if(S.marker){scene.remove(S.marker);S.marker=null}}
+
+/* ---------- picking ---------- */
+const ray=new THREE.Raycaster(),mouse=new THREE.Vector2();let lastPick=0,pointer=null;
+function pick(ev){const r=cv.getBoundingClientRect();mouse.set((ev.clientX-r.left)/r.width*2-1,-((ev.clientY-r.top)/r.height)*2+1);ray.setFromCamera(mouse,camera);
+ const hits=ray.intersectObject(root,true);let ghost=null,faded=null;
+ for(const h of hits){if(!h.object.isMesh||!isVis(h.object))continue;const o=BYID[h.object.userData.oid];if(!o)continue;
+  if(S.cut&&S.cut.id===o.id&&S.cut.plane.distanceToPoint(h.point)<0)continue;
+  if(h.object.userData.oid&&h.object.parent&&h.object.material&&h.object.material.opacity<.05)continue;
+  if(o.ghost){if(!ghost)ghost=o;continue}
+  if(S.dim&&!S.dim.has(o.id))continue;
+  if(S.xray&&!S.xray.has(o.id)){if(!faded)faded=[o,h.object.userData.name||''];continue}
+  S.hitName=h.object.userData.name||'';return o}
+ if(faded&&!S.dim){S.hitName=faded[1];return faded[0]}
+ return S.dim?null:ghost}
+cv.addEventListener('pointermove',ev=>{pointer=ev;const now=performance.now();if(now-lastPick<45||ev.buttons)return;lastPick=now;hoverAt(ev)});
+cv.addEventListener('pointerleave',()=>{S.hover=null;$('#tip').style.display='none'});
+function hoverAt(ev){const o=pick(ev);S.hover=o;const tip=$('#tip');
+ if(o&&!S.quiz){const r=center.getBoundingClientRect();const sub=S.hitName?S.hitName.replace(/\.l$/,' (left)').replace(/\.r$/,' (right)').replace(/\*/g,''):'';tip.textContent=plain(o)+(sub&&sub.toLowerCase()!==o.name.toLowerCase()?' · '+sub:'');tip.style.left=(ev.clientX-r.left)+'px';tip.style.top=(ev.clientY-r.top)+'px';tip.style.display='block';cv.style.cursor='pointer'}
+ else{tip.style.display='none';cv.style.cursor=o?'pointer':'grab'}}
+let down=null;cv.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY,t:performance.now()}});
+cv.addEventListener('pointerup',e=>{if(!down)return;const moved=Math.hypot(e.clientX-down.x,e.clientY-down.y),dt=performance.now()-down.t;down=null;if(moved>6||dt>600||S.quiz)return;
+ const o=pick(e);if(o)select(o,true);else if(!S.tour)deselect()});
+
+/* ---------- selection & detail ---------- */
+function select(o,zoom,keepTour){if(o.sex&&S.sex!==o.sex){S.sex=o.sex;syncSex()}if(!keepTour&&S.tour)endTour(true);if(S.cut&&S.cut.id!==o.id)uncut();
+ if(!S.sysOn[o.sys]){S.sysOn[o.sys]=true;renderSystems()}
+ S.sel=o;S.part=null;clearMarker();S.xray=(S.tour||S.quiz)?null:new Set([o.id]);applyVis();applyDim();renderDetail();$('#isoBtn').disabled=false;if(zoom)focusOrgan(o)}
+function deselect(){S.xray=null;applyDim();S.lbl=[];$('#lbls').innerHTML='';if(S.cut)uncut();S.sel=null;S.part=null;clearMarker();if(S.iso){S.iso=false;$('#isoBtn').textContent='Isolate Selected'}applyVis();$('#detail').style.display='none';$('#empty').style.display='';$('#isoBtn').disabled=true}
+function renderDetail(){const o=S.sel,sy=sysOf(o.sys),el=$('#detail'),L=S.level,cu=CUR[o.id]||{};$('#empty').style.display='none';el.style.display='block';
+ const chips=o.parts.map((p,i)=>`<button class="chip" data-p="${i}">${esc(p.n)} <span style="opacity:.65">(${esc(p.hi)})</span></button>`).join('');
+ el.innerHTML=`<div class="pad">
+  <span class="badge"><i class="dot" style="background:${sy.color}"></i>${esc(sy.name)} (${esc(sy.hi)})</span>
+  <h2 id="oname">${esc(o.name)}</h2><div id="ohi">${esc(o.hi)}</div>
+  <p id="odesc">${esc(L==='6'&&cu.a?cu.a:o.desc)}</p>
+  ${L==='11'&&cu.c?`<div class="deep"><p class="h">Deeper · Class 11–12 (गहराई से)</p>${esc(cu.c)}</div>`:''}
+  <div class="facts"><div class="fact"><small>Size</small><b>${esc(o.size||'—')}</b></div><div class="fact"><small>Weight</small><b>${esc(o.weight||'—')}</b></div><div class="fact" style="grid-column:1/-1"><small>Key function</small><b>${esc(o.fn||'—')}</b></div></div>
+  <div class="fw" style="margin-top:14px;display:flex;flex-wrap:wrap;gap:8px">
+   ${o.cut?`<button class="btn pri flex-1" id="cutBtn">✂ Cut it open (काटकर देखें)</button>`:''}
+   <button class="btn" id="focusBtn">⌖ Focus</button></div>
+  ${o.cut?`<p style="font-size:11.5px;color:var(--mut);margin:8px 0 0" id="cutNote"></p>`:''}
+  ${o.parts.length?`<p class="h" style="margin-top:18px">Sub-parts (उप-भाग)</p><div class="fw" style="display:flex;flex-wrap:wrap;gap:6px">${chips}</div><div id="partInfo"></div><button class="btn" id="lblBtn" style="margin-top:10px;width:100%">${S.labels?'🏷 Hide labels (लेबल हटाएँ)':'🏷 Label all parts (सभी भाग नामित करें)'}</button>`:''}
+  ${(cu.dis||[]).length?`<p class="h" style="margin-top:18px">Related disorders (संबंधित रोग)</p><div class="fw" style="display:flex;flex-wrap:wrap;gap:6px">${cu.dis.map(d=>`<span class="dis">${esc(d)}</span>`).join('')}</div>`:''}
+  <p class="h" style="margin-top:18px">In your syllabus (पाठ्यक्रम)</p><ul class="syl">${sylFor(cu.syl||SYL[o.sys],L).map(s=>`<li>${esc(s)}</li>`).join('')}</ul>
+ </div>`;
+ const cb=$('#cutBtn');if(cb)cb.onclick=()=>S.cut?uncut():cut(o);$('#focusBtn').onclick=()=>focusOrgan(o);
+ el.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>choosePart(+b.dataset.p));const lb=$('#lblBtn');if(lb)lb.onclick=()=>{S.labels=!S.labels;renderDetail()};buildLabels();syncCutUI()}
+function sylFor(str,L){const it=str.split(' · Class ').map((s,i)=>i?'Class '+s:s),rng={'6':[6,8],'9':[9,10],'11':[11,12]}[L],f=it.filter(s=>{const n=parseInt(s.slice(6));return n>=rng[0]&&n<=rng[1]});return f.length?f:it}
+function buildLabels(){const el=$('#lbls');el.innerHTML='';S.lbl=[];const o=S.sel;if(!S.labels||!o)return;o.parts.forEach(p=>{const d=document.createElement('div'),t=document.createElement('div');d.className='lbl';t.className='ldot';d.textContent=p.n+' ('+p.hi+')';el.appendChild(t);el.appendChild(d);S.lbl.push({d,t,w:o.space.localToWorld(V(p.p[0],p.p[1],p.p[2]))})})}
+function placeLabels(){if(!S.lbl.length)return;const w=center.clientWidth,h=center.clientHeight,a=S.lbl.map(L=>{const v=L.w.clone().project(camera);return{L,x:(v.x*.5+.5)*w,y:(-v.y*.5+.5)*h,z:v.z}}).sort((p,q)=>p.y-q.y);let last=-99;a.forEach(e=>{let y=e.y;if(y-last<18)y=last+18;last=y;const vis=e.z<1?'block':'none';e.L.d.style.cssText=`left:${e.x}px;top:${y}px;display:${vis}`;e.L.t.style.cssText=`left:${e.x}px;top:${e.y}px;display:${vis}`})}
+function choosePart(i){const o=S.sel,p=o.parts[i];if(S.part===i){S.part=null;clearMarker();document.querySelectorAll('.chip.on').forEach(c=>c.classList.remove('on'));$('#partInfo').style.display='none';return}
+ S.part=i;document.querySelectorAll('.chip[data-p]').forEach(c=>c.classList.toggle('on',+c.dataset.p===i));
+ const info=$('#partInfo');info.style.display='block';info.innerHTML=`<b>${esc(p.n)} (${esc(p.hi)})</b>${esc(p.d)}`;
+ const w=setMarker(o,p);const d=Math.max(1.3,(p.r||.2)*9+.8);const dir=o.cut==='x'?V(1,.05,.2):BACKS.has(o.id)?V(0,.1,-1):V(.12,.08,1);
+ flyTo(w.clone().addScaledVector(dir.normalize(),d),w,800)}
+
+/* ---------- cutaway ---------- */
+function cut(o){const b=new THREE.Box3();o.g.children.forEach(ch=>{if(ch!==o.inner)b.expandByObject(ch)});const c=b.getCenter(V(0,0,0));if(o.cutX!=null)c.x=o.cutX;
+ const plane=o.cut==='x'?new THREE.Plane(V(-1,0,0),c.x):new THREE.Plane(V(0,0,-1),c.z);
+ S.cut={id:o.id,plane};o.mats.forEach(m=>{m.clippingPlanes=[plane];m.clipShadows=true;m.needsUpdate=true});o.inner.visible=true;
+ S.isoBefore=S.iso;S.iso=true;$('#isoBtn').textContent='Show All';applyVis();
+ const dir=o.cut==='x'?V(1,.05,.12):V(.1,.08,1).normalize();const s=(o.cutBox||o.box).getSize(V(0,0,0));const dist=Math.max(fitDist(Math.max(s.x,s.z),s.y)*1.35,1.25);flyTo(c.clone().addScaledVector(dir.normalize(),dist),c,900);syncCutUI()}
+function uncut(){if(!S.cut)return;const o=BYID[S.cut.id];o.mats.forEach(m=>{m.clippingPlanes=null;m.needsUpdate=true});o.inner.visible=false;S.cut=null;S.iso=S.isoBefore;
+ $('#isoBtn').textContent=S.iso?'Show All':'Isolate Selected';applyVis();syncCutUI()}
+function syncCutUI(){const b=$('#cutBtn');if(!b)return;const on=!!S.cut;b.textContent=on?'↺ Close it (बंद करें)':'✂ Cut it open (काटकर देखें)';b.classList.toggle('pri',!on);
+ const n=$('#cutNote');if(n)n.textContent=on?(S.sel.cut==='x'?'Sagittal section — viewed from the side. Inner structures are now visible.':'Cross-section — front half removed to reveal interior structures.'):''}
+
+/* ---------- left panel ---------- */
+function renderSystems(){const el=$('#systems');el.innerHTML=SYSTEMS.map(s=>{const n=ORGANS.filter(o=>o.sys===s.id).length;
+ return `<div class="sys" data-s="${s.id}"><i class="dot" style="background:${s.color}"></i><span class="nm">${esc(s.name)} <span style="color:var(--mut);font-size:11.5px">(${esc(s.hi)})</span></span><span class="ct">${n}</span><button class="sw" role="switch" aria-label="${esc(s.name)}" aria-checked="${S.sysOn[s.id]}"></button></div>`}).join('');
+ el.querySelectorAll('.sys').forEach(r=>r.onclick=()=>{const id=r.dataset.s;S.sysOn[id]=!S.sysOn[id];if(S.sel&&S.sel.sys===id&&!S.sysOn[id])deselect();renderSystems();applyVis()})}
+$('#allOn').onclick=()=>{SYSTEMS.forEach(s=>S.sysOn[s.id]=true);renderSystems();applyVis()};
+$('#allOff').onclick=()=>{SYSTEMS.forEach(s=>S.sysOn[s.id]=false);if(S.sel)deselect();renderSystems();applyVis()};
+
+/* ---------- search ---------- */
+const ALIAS={brain:['cerebrum','cerebellum','brainstem'],heart:['heart'],lung:['lung-r','lung-l'],lungs:['lung-r','lung-l'],kidney:['kidney-r','kidney-l'],intestine:['small-int','large-int'],bowel:['small-int','large-int'],colon:['large-int'],bone:['femur','skull'],bones:['femur','skull'],muscle:['pectoralis','quadriceps','biceps'],liver:['liver'],gut:['stomach','small-int','large-int'],windpipe:['trachea'],spine:['spine','spinal'],backbone:['spine'],ribs:['ribcage'],thigh:['femur','quadriceps'],shin:['tibia'],calf:['gastrocnemius'],vein:['vcava','veins'],artery:['aorta','carotid','legart'],blood:['heart','aorta','vcava'],gland:['thyroid','thymus','adrenals'],urine:['bladder','kidney-r'],nerve:['nerves','spinal'],eye:['eye'],eyes:['eye'],sight:['eye'],vision:['eye'],ear:['ear'],hearing:['ear'],tooth:['teeth'],teeth:['teeth'],tongue:['tongue'],taste:['tongue'],saliva:['salivary'],voice:['larynx'],hormone:['pituitary','thyroid','adrenals','pancreas'],hormones:['pituitary','thyroid','adrenals','pancreas'],hand:['hand'],finger:['hand'],wrist:['hand'],foot:['foot'],toe:['foot'],ankle:['foot','tibia'],sleep:['pineal'],calcium:['parathyroid'],hip:['pelvis','femur'],knee:['tibia','femur'],shoulder:['clavicle','deltoid','humerus'],arm:['humerus','forearm','biceps'],leg:['femur','tibia'],womb:['uterus'],sugar:['pancreas'],bile:['liver','gallbladder'],valve:['heart']};
+function search(q){q=q.trim().toLowerCase();if(!q)return[];const sc=new Map();const add=(o,s)=>sc.set(o.id,Math.max(sc.get(o.id)||0,s));
+ (ALIAS[q]||[]).forEach((id,i)=>add(BYID[id],90-i));
+ ORGANS.forEach(o=>{const n=o.name.toLowerCase(),h=o.hi;if(n===q)add(o,100);else if(n.startsWith(q))add(o,80);else if(n.split(/[\s&]+/).some(w=>w.startsWith(q)))add(o,70);else if(n.includes(q)||h.includes(q))add(o,60);
+  else if(o.parts.some(p=>p.n.toLowerCase().includes(q)||p.hi.includes(q)))add(o,40);else if(sysOf(o.sys).name.toLowerCase().includes(q))add(o,20);else if(o.desc.toLowerCase().includes(q))add(o,10)});
+ return[...sc.entries()].sort((a,b)=>b[1]-a[1]).slice(0,9).map(e=>BYID[e[0]])}
+let sT=null,sRes=[];
+function showResults(q){sRes=search(q);const el=$('#results');el.innerHTML=sRes.map((o,i)=>`<button class="res${i?'':' on'}" data-i="${i}"><b style="font-weight:600">${disp(o)}</b><span>${esc(sysOf(o.sys).name)}</span></button>`).join('');
+ el.querySelectorAll('.res').forEach(b=>{b.onclick=()=>{select(sRes[+b.dataset.i],true);};b.onmouseenter=()=>{S.flash=new Set([sRes[+b.dataset.i].id])};b.onmouseleave=()=>{S.flash=new Set()}});
+ S.flash=new Set(sRes[0]?[sRes[0].id]:[])}
+$('#search').addEventListener('input',e=>{const q=e.target.value;showResults(q);clearTimeout(sT);if(q.trim().length>=3)sT=setTimeout(()=>{if(sRes[0]&&!S.tour&&!S.quiz)select(sRes[0],true)},550)});
+$('#search').addEventListener('keydown',e=>{if(e.key==='Enter'&&sRes[0]){clearTimeout(sT);select(sRes[0],true);S.flash=new Set();e.target.blur()}if(e.key==='Escape'){e.target.value='';showResults('')}});
+$('#search').addEventListener('blur',()=>setTimeout(()=>{S.flash=new Set()},250));
+
+/* ---------- camera bar ---------- */
+document.querySelectorAll('#camBar [data-v]').forEach(b=>b.onclick=()=>{if(S.cut)uncut();view(b.dataset.v)});
+$('#isoBtn').onclick=()=>{if(!S.sel)return;if(S.cut){uncut();return}S.iso=!S.iso;$('#isoBtn').textContent=S.iso?'Show All':'Isolate Selected';applyVis();if(S.iso)focusOrgan(S.sel)};
+
+/* ---------- guided tours ---------- */
+const TOURS=[
+ {id:'blood',name:'The Circuit of Blood',hi:'रक्त परिसंचरण',sub:'Heart → lungs → body and back',steps:[
+  {t:'1 · Blood returns (वापसी)',x:'Oxygen-poor blood from the head and body flows through the superior and inferior venae cavae into the right atrium.',o:['vcava','heart'],part:['heart','ra']},
+  {t:'2 · To the lungs (फेफड़ों की ओर)',x:'The right ventricle pumps it through the pulmonary valve into the pulmonary trunk, which splits to each lung.',o:['heart','pulm'],part:['heart','rv']},
+  {t:'3 · Gas exchange (गैस विनिमय)',x:'In the alveoli the blood drops off carbon dioxide and picks up oxygen — turning bright red.',o:['lung-r','lung-l','pulm'],cut:true},
+  {t:'4 · Back to the heart (हृदय में वापसी)',x:'Four pulmonary veins deliver oxygen-rich blood to the left atrium; it passes the mitral valve into the left ventricle.',o:['heart','pulm'],part:['heart','la']},
+  {t:'5 · The great artery (महाधमनी)',x:'The left ventricle, the strongest chamber, ejects blood through the aortic valve into the aorta.',o:['heart','aorta'],part:['heart','lv']},
+  {t:'6 · Out to the body (शरीर को)',x:'Branches carry blood up to the brain via the carotids, to the arms via the subclavians and down to the legs via the iliac and femoral arteries.',o:['aorta','carotid','legart']},
+  {t:'7 · The return trip (वापसी यात्रा)',x:'After feeding the tissues, blood collects in veins with one-way valves and climbs back toward the right atrium — the circuit begins again.',o:['veins','vcava','heart']}]},
+ {id:'meal',name:'Follow a Meal',hi:'भोजन की यात्रा',sub:'Esophagus → stomach → intestines',steps:[
+  {t:'1 · Swallowing (निगलना)',x:'Chewed food enters the esophagus, where waves of muscle contraction (peristalsis) push it down in about 8 seconds.',o:['esophagus'],part:['esophagus','upper']},
+  {t:'2 · The stomach (आमाशय)',x:'Acid and enzymes churn the food into a soupy chyme over 2–4 hours. The pylorus meters it out in small squirts.',o:['stomach'],cut:true},
+  {t:'3 · Helpers (सहायक अंग)',x:'The liver makes bile, the gallbladder stores it, and the pancreas adds enzymes and bicarbonate — all emptying into the duodenum.',o:['liver','gallbladder','pancreas']},
+  {t:'4 · Absorption (अवशोषण)',x:'In the 6 m small intestine, millions of villi absorb sugars, amino acids, fats, vitamins and most water.',o:['small-int'],cut:true},
+  {t:'5 · Water & waste (जल व अपशिष्ट)',x:'The large intestine absorbs water and salts, and gut bacteria ferment fibre. What remains becomes stool.',o:['large-int']},
+  {t:'6 · Elimination (उत्सर्जन)',x:'Stool is stored in the rectum until it is expelled — the whole trip takes about 24–72 hours.',o:['large-int'],part:['large-int','sig']}]},
+ {id:'breath',name:'Follow a Breath',hi:'श्वास की यात्रा',sub:'Trachea → lungs → diaphragm',steps:[
+  {t:'1 · Inhale (श्वास अंदर)',x:'The diaphragm contracts and flattens, enlarging the chest. Air rushes in through the larynx into the trachea.',o:['diaphragm','trachea']},
+  {t:'2 · The windpipe (श्वास नली)',x:'C-shaped cartilage rings keep the trachea open while cilia sweep dust and mucus upward.',o:['trachea'],part:['trachea','ring']},
+  {t:'3 · Branching (शाखाएँ)',x:'At the carina the airway splits into right and left bronchi, which branch ~23 times into tiny bronchioles.',o:['bronchi'],part:['bronchi','rb']},
+  {t:'4 · Gas exchange (गैस विनिमय)',x:'About 300 million alveoli pass oxygen into the blood and take carbon dioxide out. Cut the lung to see the bronchial tree.',o:['lung-r','lung-l','bronchi'],cut:true},
+  {t:'5 · Exhale (श्वास बाहर)',x:'The diaphragm relaxes and domes upward; the elastic lungs recoil and air flows back out the way it came.',o:['diaphragm','lung-r','lung-l']}]}];
+TOURS.push(...EXTRA_TOURS);
+function renderTours(){$('#tours').innerHTML=TOURS.map(t=>`<button class="btn tour" data-t="${t.id}"><b>${esc(t.name)} <span style="font-weight:500;color:var(--mut)">(${esc(t.hi)})</span></b><span>${esc(t.sub)}</span></button>`).join('')+`<button class="btn tour" id="quizBtn"><b>Name That Structure <span style="font-weight:500;color:var(--mut)">(पहचानो)</span></b><span>Quiz: identify the glowing organ</span></button><button class="btn tour" id="cqBtn"><b>Concept Quiz <span style="font-weight:500;color:var(--mut)">(अवधारणा क्विज़)</span></b><span>8 questions for ${esc(LEVELS.find(l=>l.id===S.level).name)}</span></button>`;
+ document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>startTour(TOURS.find(t=>t.id===b.dataset.t)));$('#quizBtn').onclick=startQuiz;$('#cqBtn').onclick=startCQ}
+function setMode(on){S.hideStruct=on;applyVis()}
+function startTour(t){endQuiz(true);if(S.sel)deselect();S.tour={t,i:0};setMode(true);stepTour(0)}
+function stepTour(i){const T=S.tour,st=T.t.steps[i];T.i=i;if(S.cut)uncut();clearMarker();S.dim=new Set(st.o);S.flash=new Set(st.o);
+ ORGANS.filter(o=>st.o.includes(o.id)).forEach(o=>{if(!S.sysOn[o.sys])S.sysOn[o.sys]=true;if(o.sex&&S.sex!==o.sex){S.sex=o.sex;syncSex()}});renderSystems();applyVis();applyDim();
+ const b=$('#banner');b.style.display='block';
+ b.innerHTML=`<b>${esc(T.t.name)} (${esc(T.t.hi)}) · ${i+1}/${T.t.steps.length}</b><div style="font-weight:700;margin-top:4px">${esc(st.t)}</div><div style="margin-top:3px;line-height:1.5">${esc(st.x)}</div><div class="row"><button class="opt" id="tBack" ${i?'':'disabled'}>← Back</button><button class="opt" id="tNext" style="background:var(--acc);color:#fff;border-color:var(--acc)">${i<T.t.steps.length-1?'Next →':'Finish ✓'}</button><button class="opt" id="tEnd">Exit</button></div>`;
+ $('#tBack').onclick=()=>stepTour(i-1);$('#tNext').onclick=()=>i<T.t.steps.length-1?stepTour(i+1):endTour();$('#tEnd').onclick=()=>endTour();
+ if(st.cut){const o=BYID[st.o.find(id=>BYID[id].cut)];S.sel=o;S.tourCut=1;cut(o);S.iso=false;applyVis();$('#isoBtn').textContent='Isolate Selected'}
+ else{const b2=boxOf(st.o);let dir=null;focusBox(b2,dir,1.25)}
+ if(st.part){const o=BYID[st.part[0]],p=o.parts.find(p=>p.k===st.part[1]);if(p){const w=setMarker(o,p);if(!st.cut&&st.o.length===1)flyTo(w.clone().addScaledVector(V(.12,.08,1).normalize(),3.2),w,900)}}}
+function endTour(silent){if(!S.tour)return;if(S.cut)uncut();S.tour=null;S.sel=null;S.dim=null;S.flash=new Set();clearMarker();setMode(false);applyDim();$('#banner').style.display='none';$('#isoBtn').disabled=true;if(S.iso){S.iso=false}$('#isoBtn').textContent='Isolate Selected';if(!silent)view('whole');applyVis()}
+
+/* ---------- quiz ---------- */
+function startQuiz(){endTour(true);if(S.sel)deselect();S.quiz={score:0,n:0,asked:new Set(),cur:null};setMode(true);nextQ()}
+function nextQ(){const Q=S.quiz;const pool=ORGANS.filter(o=>o.sys!=='skin'&&S.sysOn[o.sys]&&o.sys!=='muscle'&&!Q.asked.has(o.id));
+ if(Q.n>=10||!pool.length){const b=$('#banner');b.innerHTML=`<div class="q">Quiz complete! 🎉</div>You scored <b style="display:inline">${Q.score} / ${Q.n}</b> (${Math.round(Q.score/Math.max(1,Q.n)*100)}%).<div class="row"><button class="opt" id="qAgain" style="background:var(--acc);color:#fff;border-color:var(--acc)">Play again</button><button class="opt" id="qEnd">Close</button></div>`;
+  $('#qAgain').onclick=startQuiz;$('#qEnd').onclick=()=>endQuiz();S.dim=null;S.flash=new Set();applyDim();return}
+ const t=pool[Math.floor(Math.random()*pool.length)];Q.asked.add(t.id);Q.cur=t;
+ const same=ORGANS.filter(o=>o.sys===t.sys&&o.id!==t.id&&o.sys!=='skin'),other=ORGANS.filter(o=>o.id!==t.id&&o.sys!==t.sys&&o.sys!=='skin'&&o.sys!=='muscle');
+ const opts=[t];const shuf=a=>a.map(x=>[Math.random(),x]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
+ shuf(same).slice(0,2).forEach(o=>opts.push(o));shuf(other).forEach(o=>{if(opts.length<4&&!opts.some(p=>p.name===o.name))opts.push(o)});
+ S.dim=new Set([t.id]);S.flash=new Set([t.id]);S.sel=null;if(S.cut)uncut();applyVis();applyDim();clearMarker();
+ const b=$('#banner');b.style.display='block';
+ b.innerHTML=`<b>Name That Structure (पहचानो) · Question ${Q.n+1}/10 · Score ${Q.score}</b><div class="q" style="margin-top:6px">What is the glowing structure?</div><div class="row" id="opts">${shuf(opts).map(o=>`<button class="opt" data-id="${o.id}">${esc(o.name)} (${esc(o.hi)})</button>`).join('')}</div><div class="row"><button class="opt" id="qSkip">Skip</button><button class="opt" id="qEnd">Exit quiz</button></div>`;
+ document.querySelectorAll('#opts .opt').forEach(bn=>bn.onclick=()=>answer(bn));$('#qSkip').onclick=()=>{Q.n++;nextQ()};$('#qEnd').onclick=()=>endQuiz();
+ const c=t.cut==='x'?'side':BACKS.has(t.id)?'back':null;focusBox(t.box,c,1.6)}
+function answer(bn){const Q=S.quiz,ok=bn.dataset.id===Q.cur.id;Q.n++;if(ok)Q.score++;
+ document.querySelectorAll('#opts .opt').forEach(b=>{b.disabled=true;if(b.dataset.id===Q.cur.id)b.classList.add('ok')});if(!ok)bn.classList.add('bad');
+ const row=document.createElement('div');row.className='row';row.innerHTML=`<div style="flex:1;font-size:12.5px"><b style="display:inline">${ok?'Correct! ✓':'Not quite — it is the '+esc(Q.cur.name)}</b> ${esc(Q.cur.fn||'')}</div><button class="opt" id="qNext" style="background:var(--acc);color:#fff;border-color:var(--acc)">${Q.n>=10?'Results':'Next →'}</button>`;
+ $('#banner').appendChild(row);$('#qNext').onclick=nextQ}
+function endQuiz(silent){if(!S.quiz)return;S.quiz=null;S.dim=null;S.flash=new Set();setMode(false);applyDim();$('#banner').style.display='none';applyVis();if(!silent)view('whole')}
+
+function startCQ(){endTour(true);endQuiz(true);if(S.sel)deselect();const sh=a=>a.map(x=>[Math.random(),x]).sort((p,q)=>p[0]-q[0]).map(x=>x[1]);
+ S.quiz={mode:'c',score:0,n:0,qs:sh(CQ.filter(q=>q.l===S.level)).slice(0,8),cur:null};setMode(true);nextCQ()}
+function nextCQ(){const Q=S.quiz,lv=LEVELS.find(l=>l.id===S.level),b=$('#banner');b.style.display='block';
+ if(Q.n>=Q.qs.length){const p=Math.round(Q.score/Math.max(1,Q.n)*100);b.innerHTML=`<div class="q">Concept Quiz complete! 🎉</div>${esc(lv.name)} · You scored <b style="display:inline">${Q.score} / ${Q.n}</b> (${p}%). ${p>=75?'Excellent work!':p>=50?'Good — revise the missed topics.':'Keep exploring the atlas and try again.'}<div class="row"><button class="opt" id="qAgain" style="background:var(--acc);color:#fff;border-color:var(--acc)">Play again</button><button class="opt" id="qEnd">Close</button></div>`;
+  $('#qAgain').onclick=startCQ;$('#qEnd').onclick=()=>endQuiz();S.dim=null;S.flash=new Set();applyDim();return}
+ const q=Q.qs[Q.n];Q.cur=q;S.dim=new Set(q.org);S.flash=new Set(q.org);S.sel=null;if(S.cut)uncut();ORGANS.filter(o=>q.org.includes(o.id)).forEach(o=>{S.sysOn[o.sys]=true;if(o.sex&&S.sex!==o.sex){S.sex=o.sex;syncSex()}});renderSystems();applyVis();applyDim();clearMarker();
+ const opts=q.o.map((t,i)=>[Math.random(),t,i===0]).sort((x,y)=>x[0]-y[0]);
+ b.innerHTML=`<b>Concept Quiz (अवधारणा क्विज़) · ${esc(lv.name)} · Question ${Q.n+1}/${Q.qs.length} · Score ${Q.score}</b><div class="q" style="margin-top:6px">${esc(q.q)}</div><div class="row" id="opts">${opts.map(o=>`<button class="opt" data-ok="${o[2]?1:0}">${esc(o[1])}</button>`).join('')}</div><div class="row"><button class="opt" id="qSkip">Skip</button><button class="opt" id="qEnd">Exit quiz</button></div>`;
+ document.querySelectorAll('#opts .opt').forEach(bn=>bn.onclick=()=>answerCQ(bn));$('#qSkip').onclick=()=>{Q.n++;nextCQ()};$('#qEnd').onclick=()=>endQuiz();
+ focusBox(boxOf(q.org),null,1.5)}
+function answerCQ(bn){const Q=S.quiz,ok=bn.dataset.ok==='1';Q.n++;if(ok)Q.score++;
+ document.querySelectorAll('#opts .opt').forEach(b=>{b.disabled=true;if(b.dataset.ok==='1')b.classList.add('ok')});if(!ok)bn.classList.add('bad');
+ const row=document.createElement('div');row.className='row';row.innerHTML=`<div style="flex:1;font-size:12.5px"><b style="display:inline">${ok?'Correct! ✓':'Not quite.'}</b> ${esc(Q.cur.x)}</div><button class="opt" id="qNext" style="background:var(--acc);color:#fff;border-color:var(--acc)">${Q.n>=Q.qs.length?'Results':'Next →'}</button>`;
+ $('#banner').appendChild(row);$('#qNext').onclick=nextCQ}
+/* class selector */
+function renderLevels(){$('#lvl').innerHTML=LEVELS.map(l=>`<button data-l="${l.id}" class="${S.level===l.id?'on':''}"><b>${esc(l.name)}</b>${esc(l.hi)}</button>`).join('');
+ document.querySelectorAll('#lvl [data-l]').forEach(b=>b.onclick=()=>{S.level=b.dataset.l;renderLevels();renderTours();if(S.sel)renderDetail()})}
+renderLevels();
+
+/* ---------- loop ---------- */
+function resize(){const w=center.clientWidth,h=center.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}
+new ResizeObserver(resize).observe(center);resize();
+const clock=new THREE.Clock();
+function frame(){requestAnimationFrame(frame);const t=clock.getElapsedTime();
+ if(S.tween){const k=Math.min(1,(performance.now()-S.tween.t0)/S.tween.d),e=ease(k);camera.position.lerpVectors(S.tween.fp,S.tween.tp,e);controls.target.lerpVectors(S.tween.ft,S.tween.tt,e);if(k>=1)S.tween=null}
+ controls.update();
+ ORGANS.forEach(o=>{if(!o.g.visible){return}let tg=0;if(S.hover===o)tg=.22;if(S.sel===o&&!(S.cut&&S.cut.id===o.id))tg=Math.max(tg,.3+.14*Math.sin(t*3.2));if(S.flash.has(o.id))tg=.45+.25*Math.sin(t*4);
+  if(S.dim&&!S.dim.has(o.id))tg=0;o.glow+=(tg-o.glow)*.25;if(Math.abs(o.glow)<.004&&tg===0)o.glow=0;const v=o.glow;o.mats.forEach(m=>{if(m.emissiveIntensity!==v)m.emissiveIntensity=v})});
+ if(S.marker){const u=S.marker.userData,p=1+.18*Math.sin(t*5);u.m1.scale.setScalar(u.r*.7*p);u.m2.scale.setScalar(u.r*1.1*p);u.m2.quaternion.copy(camera.quaternion)}
+ if(S.lbl.length)placeLabels();renderer.render(scene,camera)}
+
+/* ---------- init ---------- */
+renderSystems();renderTours();applyVis();view('whole');
+camera.position.copy(V(0,9.1,0).addScaledVector(DIRS.whole.clone().normalize(),fitDist(6.8,19.5)));controls.target.set(0,9.1,0);S.tween=null;
+frame();
+/* ---------- real anatomy load (falls back to the procedural model if the data cannot be fetched) ---------- */
+document.querySelectorAll('#sexRow [data-sx]').forEach(b=>b.onclick=()=>{S.sex=b.dataset.sx;syncSex();if(S.sel&&S.sel.sex&&S.sel.sex!==S.sex)deselect();applyVis()});
+const CREDITS=`<h2>Credits &amp; licences</h2><p>Marrow Body Atlas · application by <b>Paras Pranav</b> · PP Creations.</p>
+<h3>Anatomical meshes</h3><ul><li>BodyParts3D - The Database Center for Life Science - CC-BY-SA 2.1 Japan</li><li>Z-Anatomy - The open source atlas of anatomy - CC-BY-SA 4.0</li></ul>
+<p>Meshes were taken from the Z-Anatomy export published at github.com/nqwrc/3d-anatomy, then merged by structure, simplified (about 70 % fewer triangles), re-scaled and compressed into <code>atlas.bin.txt</code> / <code>atlas.json</code>. This derived data is shared under <b>CC-BY-SA 4.0</b>. Source dataset: adult male.</p>
+<h3>Left out on purpose</h3><p>Parts of that export carry non-commercial or unstated licences (inner-ear model, kidney model, cerebral-cortex and white-matter models). They are <b>not</b> used here.</p>
+<h3>Drawn by this app (not from the dataset)</h3><ul><li>Kidneys, cerebral cortex surface, spinal-cord sheath, pinna / ear canal / cochlea / semicircular canals — schematic models</li><li>Uterus, ovaries and tubes — schematic models placed in the male pelvis</li><li>Skin — a smoothed envelope computed from the bones and muscles</li></ul>
+<h3>Software</h3><ul><li>three.js (MIT) · Tailwind CSS (MIT)</li></ul>
+<p style="color:#64748b">Educational use only. Not for diagnosis or treatment.</p><p><button class="btn pri" id="credClose">Close</button></p>`;
+function showCred(){const c=$('#cred');c.querySelector('.box').innerHTML=CREDITS;c.style.display='flex';$('#credClose').onclick=()=>c.style.display='none'}
+$('#credBtn').onclick=e=>{e.preventDefault();showCred()};$('#cred').onclick=e=>{if(e.target.id==='cred')e.target.style.display='none'};
+async function loadAll(){const lp=$('#loadPct');root.visible=false;
+ try{lp.textContent='downloading anatomy data…';await RealAnatomy.load('');lp.textContent='building organs…';await new Promise(r=>setTimeout(r,40));RealAnatomy.apply(ORGANS,BYID)}
+ catch(e){console.warn('Real anatomy unavailable — showing the simplified procedural model.',e);S.fallback=true;$('#credBtn').insertAdjacentHTML('beforebegin','<span style="color:#b45309">(offline: simplified model) </span>')}
+ ORGANS.forEach(o=>{o.box=new THREE.Box3().setFromObject(o.g)});root.visible=true;renderSystems();applyVis();$('#loading').style.display='none'}
+loadAll();
+addEventListener('keydown',e=>{if(e.key==='Escape'){if(S.tour)endTour();else if(S.quiz)endQuiz();else if(S.sel)deselect()}});
+window.MarrowAtlas={ORGANS,SYSTEMS,BYID,select,deselect,view,cut,uncut,startTour,startQuiz,startCQ,CUR,CQ,LEVELS,setLevel:l=>{S.level=l;renderLevels();renderTours();if(S.sel)renderDetail()},state:S,RealAnatomy,TOURS,scene,camera,controls,renderer,search,choosePart};
+console.log('%cMarrow Body Atlas · built by Paras Pranav (PP Creations)','color:#0f766e;font-weight:700');
+})();
+
+</script>
+<script src="../../assets/pwa.js" defer></script>
+</body>
+</html>

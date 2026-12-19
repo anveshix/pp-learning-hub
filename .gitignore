@@ -1,0 +1,8 @@
+node_modules/
+tests/shots/
+*.apk
+.DS_Store
+android/app/*.keystore
+*.jks
+*.keystore
+.privacy-words

@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Clock Buddy (घड़ी दोस्त): a live three-hand clock with a stick rider on the minute hand and short quotes, plus a practice corner where Class 3 to 5 children learn to read and set the time in English and Hindi.">
+<meta name="theme-color" content="#2F5D4B">
+<link rel="manifest" href="../../manifest.webmanifest">
+<link rel="icon" href="../../icons/icon-192.png">
+<link rel="stylesheet" href="../../fonts/fonts.css">
+<title>Clock Buddy (घड़ी दोस्त)</title>
+<style>
+:root{--ground:#F1EEE5;--ink:#1A1A1A;--acc:#2F5D4B;--soft:#4A4A44;--sage:#A9BDA9;--face:#F4F1EA;--red:#B8432F;--card:#fffdf7;--line:#d9d4c4;--ok:#2f7d4f;--bad:#b8432f}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--ground);color:var(--ink);font:16px/1.5 Mukta,Hind,"Noto Sans Devanagari",system-ui,sans-serif;transition:background .6s,color .6s;-webkit-tap-highlight-color:transparent}
+body.deep{--ground:#2E5646;--ink:#F3F0E8;--acc:#E2CF9E;--soft:#D6DED8;--card:#264a3c;--line:#4d7564}
+main{max-width:560px;margin:0 auto;padding:10px 14px 24px;padding-left:max(14px,env(safe-area-inset-left));padding-right:max(14px,env(safe-area-inset-right))}
+.top{display:flex;align-items:center;gap:10px}
+.home{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border-radius:999px;border:1.5px solid var(--line);color:var(--ink);text-decoration:none;font-weight:600;font-size:15px;background:transparent}
+h1{font-size:22px;margin:0 0 0 auto;color:var(--acc);line-height:1.1;text-align:right}
+h1 small{display:block;font-size:14px;font-weight:400;color:var(--soft)}
+.tabs{display:flex;gap:6px;margin:12px 0;background:rgba(0,0,0,.06);border-radius:999px;padding:4px}
+.tab{flex:1;min-height:44px;border:0;border-radius:999px;background:transparent;color:var(--ink);font:inherit;font-weight:600;cursor:pointer}
+.tab[aria-selected=true]{background:var(--acc);color:var(--ground)}
+.view[hidden]{display:none}
+.quote{font-size:21px;font-weight:600;color:var(--acc);text-align:center;min-height:2.6em;margin:6px 4px 0;display:flex;align-items:center;justify-content:center}
+.dialwrap{width:min(88vw,380px);margin:8px auto 0;touch-action:none}
+svg.dial{display:block;width:100%;height:auto}
+.digital{font-size:40px;font-weight:600;color:var(--acc);text-align:center;font-variant-numeric:tabular-nums;line-height:1.2;margin-top:6px}
+.date{text-align:center;color:var(--soft)}
+.card{background:var(--card);border:1.5px solid var(--line);border-radius:18px;padding:14px;margin-top:12px}
+.ask{font-size:19px;font-weight:600;text-align:center;margin:0}
+.ask .hi{display:block;font-weight:400;color:var(--soft);font-size:17px}
+.opts{display:grid;gap:8px;margin-top:12px}
+.opt,.btn{min-height:48px;border-radius:14px;border:2px solid var(--line);background:transparent;color:var(--ink);font:inherit;font-weight:600;cursor:pointer;padding:6px 12px}
+.opt .hi{font-weight:400;color:var(--soft)}
+.opt.right{border-color:var(--ok);background:rgba(47,125,79,.12)}
+.opt.wrong{border-color:var(--bad);background:rgba(184,67,47,.1)}
+.btn.solid{background:var(--acc);border-color:var(--acc);color:var(--ground)}
+.row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:12px}
+.row .btn{flex:1 1 120px}
+.levels{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-bottom:6px}
+.lv{min-height:40px;border-radius:999px;border:1.5px solid var(--line);background:transparent;color:var(--ink);font:inherit;padding:0 12px;cursor:pointer}
+.lv[aria-pressed=true]{background:var(--ink);color:var(--ground);border-color:var(--ink)}
+.fb{min-height:1.6em;text-align:center;font-weight:600;margin-top:10px}
+.fb.ok{color:var(--ok)} .fb.no{color:var(--bad)}
+.score{text-align:center;color:var(--soft);font-size:15px;margin-top:4px}
+.tip{font-size:15px;color:var(--soft);margin:8px 0 0}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+footer{text-align:center;font-size:13px;font-style:italic;color:var(--soft);margin-top:20px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <a class="home" href="../../">🏠 All apps (सभी ऐप)</a>
+    <h1>Clock Buddy <small lang="hi">घड़ी दोस्त</small></h1>
+  </div>
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" aria-selected="true" data-v="live">Clock (घड़ी)</button>
+    <button class="tab" role="tab" aria-selected="false" data-v="read">Read (पढ़ो)</button>
+    <button class="tab" role="tab" aria-selected="false" data-v="set">Set (मिलाओ)</button>
+  </div>
+
+  <section class="view" id="v-live">
+    <p class="quote" id="quote" aria-live="polite"></p>
+    <div class="dialwrap"><svg class="dial" id="liveDial" viewBox="0 0 100 100" role="img" aria-label="Clock"></svg></div>
+    <div class="digital" id="digital"></div>
+    <div class="date" id="date"></div>
+  </section>
+
+  <section class="view" id="v-read" hidden>
+    <div class="levels" id="lvRead"></div>
+    <div class="dialwrap"><svg class="dial" id="readDial" viewBox="0 0 100 100" role="img" aria-label="Practice clock"></svg></div>
+    <div class="card">
+      <p class="ask">What time does this clock show?<span class="hi" lang="hi">घड़ी में कितने बजे हैं?</span></p>
+      <div class="opts" id="opts"></div>
+      <div class="fb" id="fbRead" aria-live="polite"></div>
+      <div class="row"><button class="btn solid" id="nextRead">Next clock (अगली घड़ी)</button></div>
+      <div class="score" id="scRead"></div>
+    </div>
+  </section>
+
+  <section class="view" id="v-set" hidden>
+    <div class="levels" id="lvSet"></div>
+    <div class="card" style="margin-top:4px">
+      <p class="ask" id="setAsk"></p>
+    </div>
+    <div class="dialwrap"><svg class="dial" id="setDial" viewBox="0 0 100 100" role="img" aria-label="Clock you can set. Drag the long hand, or use the buttons."></svg></div>
+    <p class="tip">Drag the long green hand round the clock. The short hand moves with it, like a real clock. (लंबी सुई घुमाओ, छोटी सुई साथ चलेगी)</p>
+    <div class="row">
+      <button class="btn" data-step="-60" aria-label="Back one hour">− 1 hour (घंटा)</button>
+      <button class="btn" data-step="60" aria-label="Forward one hour">+ 1 hour (घंटा)</button>
+    </div>
+    <div class="row">
+      <button class="btn" data-step="-5" aria-label="Back five minutes">− 5 min (मिनट)</button>
+      <button class="btn" data-step="5" aria-label="Forward five minutes">+ 5 min (मिनट)</button>
+    </div>
+    <div class="row"><button class="btn solid" id="checkSet">Check (जाँचो)</button><button class="btn" id="nextSet">New time (नया समय)</button></div>
+    <div class="fb" id="fbSet" aria-live="polite"></div>
+    <div class="score" id="scSet"></div>
+  </section>
+
+  <footer>© PP Creations - Paras Pranav - PGT Comm.</footer>
+</main>
+<script>
+(()=>{
+const $=id=>document.getElementById(id), RAD=Math.PI/180;
+const pt=(len,a)=>[50+len*Math.sin(a*RAD),50-len*Math.cos(a*RAD)];
+const f=n=>Math.round(n*100)/100, q=v=>f(v[0])+' '+f(v[1]), seg=(p,r)=>'M'+q(p)+'L'+q(r);
+const Z=1.4, add=(p,x,y)=>[p[0]+x*Z,p[1]+y*Z];
+const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+const QUOTES=["Small steps, every day (रोज़ थोड़ा).","Time won't wait. Begin (शुरू करो).","Fall, rise, repeat (फिर उठो).","Slow is still forward (आगे).","Make this minute count (यही पल).","Learn, then teach (सीखो, सिखाओ).","Hard days build you (मज़बूती).","Enjoy the ride (सफ़र).","Do it now (अभी).","Calm mind, clear path (शांत मन).","Keep going (चलते रहो).","Every tick is a chance (मौका)."];
+const phaseOf=a=>a>=330||a<30?'hang':a<150?'sit':a<210?'push':'walk';
+function rider(a,k){
+  const ph=phaseOf(a),s=k%2?1:-1;
+  if(ph==='walk'){const F=pt(25,a),hip=add(F,0,-7.5),neck=add(hip,.8,-6.5);return{head:add(neck,.5,-3.2),path:seg(add(F,-2.8*s,0),hip)+'L'+q(add(F,2.8*s,0))+seg(hip,neck)+seg(add(neck,-3*s,4.5),neck)+'L'+q(add(neck,3*s,4))}}
+  if(ph==='sit'){const S=pt(24,a),hip=add(S,0,-1.4),neck=add(hip,-1.2,-6.8),k1=add(hip,4.2,-2.4),k2=add(hip,3.4,-1.2);return{head:add(neck,-.4,-3.2),path:seg(add(hip,-3,.4),neck)+'L'+q(hip)+'L'+q(k1)+'L'+q(add(k1,1.4+s*.6,4.2))+seg(hip,k2)+'L'+q(add(k2,2.2,4))}}
+  if(ph==='hang'){const G=pt(30,a),neck=add(G,0,5.8),hip=add(neck,.6*s,6.5);return{head:add(G,0,3.4),path:seg(add(G,-1.4,0),neck)+'L'+q(add(G,1.4,0))+seg(neck,hip)+'L'+q(add(hip,3*s,2.6))+'L'+q(add(hip,1.6*s,6))+seg(hip,add(hip,-1.8*s,3))+'L'+q(add(hip,-1*s,6.5))}}
+  const T=pt(29,a),F=add(T,-6.5,6),hip=add(F,2.5,-6.5),neck=add(hip,3.5,-4.2);
+  return{head:add(neck,.6,-3.1),path:seg(add(F,-4.5,.6),hip)+'L'+q(F)+seg(hip,neck)+'L'+q(add(T,-.8,-1.2))+seg(neck,add(T,-.6,1.4))};
+}
+// one dial builder: numbers on for learning, rider on for the live clock
+function dial(svg,{numbers=true,riderOn=false,sec=true}={}){
+  const ticks=Array.from({length:12},(_,i)=>seg(pt(37.5,i*30),pt(42.6,i*30))).join('');
+  const mins=Array.from({length:60},(_,i)=>i%5?seg(pt(40.6,i*6),pt(42.6,i*6)):'').join('');
+  const nums=numbers?Array.from({length:12},(_,i)=>{const p=pt(31.5,(i+1)*30);return `<text x="${f(p[0])}" y="${f(p[1]+2.4)}" text-anchor="middle" font-size="7" font-weight="600" fill="#1A1A1A" font-family="Mukta,system-ui,sans-serif">${i+1}</text>`}).join(''):'';
+  svg.innerHTML=`<circle cx="50" cy="50" r="50" fill="#A9BDA9"/><circle cx="50" cy="50" r="44.5" fill="#F4F1EA"/>
+  <circle cx="50" cy="50" r="44.2" fill="none" stroke="#2A2A2A" stroke-width=".45"/>
+  <path d="${mins}" stroke="#A8A89E" stroke-width=".6" stroke-linecap="round"/>
+  <path d="${ticks}" stroke="#2A2A2A" stroke-width="1.1" stroke-linecap="round"/>${nums}
+  <path class="h" stroke="#1A1A1A" stroke-width="3.6" stroke-linecap="round"/>
+  <g class="mg"><path class="m" stroke="#2F5D4B" stroke-width="2.4" stroke-linecap="round"/><circle class="mt" r="1.8" fill="#2F5D4B"/></g>
+  ${riderOn?'<path class="rb" fill="none" stroke="#161616" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/><circle class="rh" r="3.3" fill="#161616"/>':''}
+  ${sec?'<path class="s" stroke="#B8432F" stroke-width=".8" stroke-linecap="round"/>':''}
+  <circle cx="50" cy="50" r="2.8" fill="#B8432F"/><circle cx="50" cy="50" r="1.2" fill="#F4F1EA"/>`;
+  const el=c=>svg.querySelector('.'+c);
+  return {set(h,m,s){const a=m*6+(s||0)*.1,ha=(h%12)*30+m*.5;
+    el('h').setAttribute('d',seg(pt(-5,ha),pt(22,ha)));el('m').setAttribute('d',seg(pt(-6,a),pt(40,a)));const t=pt(-7,a);el('mt').setAttribute('cx',f(t[0]));el('mt').setAttribute('cy',f(t[1]));
+    if(sec&&s!=null){const sa=s*6;el('s').setAttribute('d',seg(pt(-9,sa),pt(41,sa)))}
+    if(riderOn){const r=rider(m*6,m);el('rb').setAttribute('d',r.path);el('rh').setAttribute('cx',f(r.head[0]));el('rh').setAttribute('cy',f(r.head[1]))}}};
+}
+
+/* ---------- words for a time, English and Hindi ---------- */
+const HN=['बारह','एक','दो','तीन','चार','पाँच','छह','सात','आठ','नौ','दस','ग्यारह','बारह'];
+const EN=['twelve','one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve'];
+const h12=h=>((h-1+12)%12)+1;
+function words(h,m){
+  h=h12(h);const nx=h12(h+1);let en,hi;
+  if(m===0){en=`${EN[h]} o'clock`;hi=`${HN[h]} बजे`}
+  else if(m===15){en=`quarter past ${EN[h]}`;hi=`सवा ${HN[h]} बजे`}
+  else if(m===30){en=`half past ${EN[h]}`;hi=h===1?'डेढ़ बजे':h===2?'ढाई बजे':`साढ़े ${HN[h]} बजे`}
+  else if(m===45){en=`quarter to ${EN[nx]}`;hi=`पौने ${HN[nx]} बजे`}
+  else if(m<30){en=`${m} minutes past ${EN[h]}`;hi=`${HN[h]} बजकर ${m} मिनट`}
+  else{en=`${60-m} minutes to ${EN[nx]}`;hi=`${HN[nx]} बजने में ${60-m} मिनट`}
+  return {digital:`${h}:${String(m).padStart(2,'0')}`,en,hi};
+}
+
+/* ---------- saved progress ---------- */
+const KEY='clockbuddy.v1';let P;
+try{P=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){}
+P=Object.assign({lvRead:1,lvSet:1,read:{ok:0,all:0,streak:0},set:{ok:0,all:0}},P||{});
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(P))}catch(e){}};
+const LEVELS=[[1,"O'clock & half (पूरे व साढ़े)",[0,30]],[2,"Quarters (सवा, पौने)",[0,15,30,45]],[3,'5 minutes (5 मिनट)',[0,5,10,15,20,25,30,35,40,45,50,55]]];
+function levelBtns(box,key,onPick){box.innerHTML=LEVELS.map(([n,l])=>`<button class="lv" data-lv="${n}" aria-pressed="${P[key]===n}">${l}</button>`).join('');
+  box.onclick=e=>{const b=e.target.closest('.lv');if(!b)return;P[key]=+b.dataset.lv;save();levelBtns(box,key,onPick);onPick()}}
+const rnd=n=>Math.floor(Math.random()*n);
+function randTime(lv,avoid){const ms=LEVELS[lv-1][2];let t;do{t={h:1+rnd(12),m:ms[rnd(ms.length)]}}while(avoid&&t.h===avoid.h&&t.m===avoid.m);return t}
+
+/* ---------- live clock ---------- */
+const live=dial($('liveDial'),{numbers:false,riderOn:true});let lastMin=-1;
+function tickLive(){
+  const d=new Date(),h=d.getHours(),m=d.getMinutes(),s=d.getSeconds()+(reduce.matches?0:d.getMilliseconds()/1000);
+  live.set(h,m,s);
+  if(m!==lastMin){lastMin=m;
+    document.body.classList.toggle('deep',phaseOf(m*6)==='push');
+    $('quote').textContent=QUOTES[(h*12+Math.floor(m/5))%QUOTES.length];
+    const w=words(h,m);$('liveDial').setAttribute('aria-label',`Clock showing ${w.digital}, ${w.en} (${w.hi})`);
+    $('date').textContent=d.toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long'})+' · '+w.hi;
+  }
+  $('digital').textContent=d.toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit',second:'2-digit'});
+}
+let liveTimer=0;
+function runLive(on){cancelAnimationFrame(liveTimer);clearInterval(liveTimer);if(!on)return;tickLive();
+  if(reduce.matches)liveTimer=setInterval(tickLive,1000);else{const loop=()=>{tickLive();liveTimer=requestAnimationFrame(loop)};loop()}}
+
+/* ---------- read the clock ---------- */
+const readD=dial($('readDial'),{sec:false});let cur=null,answered=false;
+function confusers(t){
+  const lv=P.lvRead,ms=LEVELS[lv-1][2],c=[];
+  const swap={h:h12(Math.round(t.m/5)||12),m:((t.h%12)*5)%60};                    // read the hands the wrong way round
+  if(ms.includes(swap.m))c.push(swap);
+  if(t.m>=30)c.push({h:h12(t.h+1),m:t.m});                                          // hour hand already near the next number
+  c.push({h:h12(t.h-1),m:t.m});
+  c.push({h:t.h,m:ms[(ms.indexOf(t.m)+1+rnd(ms.length-1))%ms.length]});
+  const out=[];for(const x of c){if((x.h!==t.h||x.m!==t.m)&&!out.some(o=>o.h===x.h&&o.m===x.m))out.push(x);if(out.length===2)break}
+  while(out.length<2){const x=randTime(lv,t);if(!out.some(o=>o.h===x.h&&o.m===x.m))out.push(x)}
+  return out;
+}
+function newRead(){
+  cur=randTime(P.lvRead,cur);answered=false;readD.set(cur.h,cur.m);
+  const opts=[cur,...confusers(cur)].sort(()=>Math.random()-.5);
+  $('opts').innerHTML=opts.map(o=>{const w=words(o.h,o.m);return `<button class="opt" data-t="${o.h}:${o.m}"><span>${w.digital} · ${w.en}</span><br><span class="hi" lang="hi">${w.hi}</span></button>`}).join('');
+  $('fbRead').textContent='';$('fbRead').className='fb';scoreRead();
+}
+function scoreRead(){const r=P.read;$('scRead').textContent=r.all?`Score (अंक): ${r.ok} of ${r.all} · streak (लगातार) ${r.streak}`:'Tap the answer you think is right.'}
+$('opts').onclick=e=>{const b=e.target.closest('.opt');if(!b||answered)return;answered=true;
+  const ok=b.dataset.t===`${cur.h}:${cur.m}`;P.read.all++;if(ok){P.read.ok++;P.read.streak++}else P.read.streak=0;save();
+  b.classList.add(ok?'right':'wrong');if(!ok)document.querySelector(`.opt[data-t="${cur.h}:${cur.m}"]`).classList.add('right');
+  const w=words(cur.h,cur.m);
+  $('fbRead').className='fb '+(ok?'ok':'no');
+  $('fbRead').textContent=ok?`Right! It is ${w.en} (${w.hi}). शाबाश!`:`Not quite. The short hand shows the hour and the long hand shows the minutes. It is ${w.digital}, ${w.hi}.`;
+  scoreRead();$('nextRead').focus();};
+$('nextRead').onclick=newRead;
+
+/* ---------- set the clock ---------- */
+const setD=dial($('setDial'),{sec:false});let goal=null,setMin=0;  // setMin: minutes since 12:00, 0..719
+const showSet=()=>{const h=Math.floor(setMin/60)||12,m=setMin%60;setD.set(h,m);const w=words(h,m);$('setDial').setAttribute('aria-label',`Clock you are setting, now at ${w.digital}`)};
+function newSet(){goal=randTime(P.lvSet,goal);setMin=0;showSet();const w=words(goal.h,goal.m);
+  $('setAsk').innerHTML=`Set the clock to <b>${w.en}</b><span class="hi" lang="hi">घड़ी में ${w.hi} मिलाओ</span>`;$('fbSet').textContent='';$('fbSet').className='fb';scoreSet()}
+function scoreSet(){const r=P.set;$('scSet').textContent=r.all?`Score (अंक): ${r.ok} of ${r.all}`:''}
+const snap=()=>P.lvSet===3?5:P.lvSet===2?15:30;
+document.querySelectorAll('[data-step]').forEach(b=>b.onclick=()=>{setMin=((setMin+ +b.dataset.step)%720+720)%720;showSet()});
+$('nextSet').onclick=newSet;
+$('checkSet').onclick=()=>{const h=Math.floor(setMin/60)||12,m=setMin%60,ok=h===goal.h&&m===goal.m;P.set.all++;if(ok)P.set.ok++;save();
+  const w=words(h,m);$('fbSet').className='fb '+(ok?'ok':'no');
+  $('fbSet').textContent=ok?'Perfect! शाबाश! Tap New time for another.':`Your clock shows ${w.digital} (${w.hi}). Check the ${m!==goal.m?'long hand (minutes)':'short hand (hour)'} and try again.`;scoreSet()};
+// drag the minute hand; the hour follows, crossing 12 moves the hour on or back
+(()=>{const svg=$('setDial');let drag=false,lastA=null;
+  const ang=e=>{const r=svg.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2;return (Math.atan2(x,-y)/RAD+360)%360};
+  svg.addEventListener('pointerdown',e=>{drag=true;lastA=ang(e);svg.setPointerCapture(e.pointerId);move(e)});
+  svg.addEventListener('pointermove',e=>{if(drag)move(e)});
+  const end=()=>{drag=false;setMin=Math.round(setMin/snap())*snap()%720;showSet()};
+  svg.addEventListener('pointerup',end);svg.addEventListener('pointercancel',end);
+  function move(e){const a=ang(e);let d=a-lastA;if(d>180)d-=360;if(d<-180)d+=360;lastA=a;
+    const hourBase=Math.floor(setMin/60)*60,m=Math.round(a/6)%60;let nm=hourBase+m;
+    if(d>0&&m<setMin%60-30)nm+=60; if(d<0&&m>setMin%60+30)nm-=60;
+    setMin=(nm%720+720)%720;showSet()}
+})();
+
+/* ---------- tabs ---------- */
+function show(v){document.querySelectorAll('.tab').forEach(t=>t.setAttribute('aria-selected',t.dataset.v===v));document.querySelectorAll('.view').forEach(x=>x.hidden=x.id!=='v-'+v);
+  runLive(v==='live');if(v!=='live')document.body.classList.remove('deep');else lastMin=-1;
+  if(v==='read'&&!cur)newRead();if(v==='set'&&!goal)newSet()}
+document.querySelector('.tabs').onclick=e=>{const t=e.target.closest('.tab');if(t)show(t.dataset.v)};
+levelBtns($('lvRead'),'lvRead',()=>{cur=null;newRead()});levelBtns($('lvSet'),'lvSet',()=>{goal=null;newSet()});
+document.addEventListener('visibilitychange',()=>{if(!$('v-live').hidden)runLive(!document.hidden)});
+show(location.hash==='#read'?'read':location.hash==='#set'?'set':'live');
+})();
+</script>
+<script src="../../assets/pwa.js" defer></script>
+</body>
+</html>
