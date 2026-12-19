@@ -28,8 +28,11 @@ jobs:
         run: |
           node scripts/build.mjs
           git diff --exit-code www/sw.js || (echo "::error::Run 'node scripts/build.mjs' and commit www/sw.js" && exit 1)
+      - name: Unit tests with the 80% coverage gate
+        run: npm run test:unit
       - run: npx playwright install --with-deps chromium
-      - run: node tests/smoke.mjs
+      - name: Browser checks (phone, desktop, offline)
+        run: node tests/smoke.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

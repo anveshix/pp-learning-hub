@@ -105,6 +105,7 @@ footer{text-align:center;font-size:13px;font-style:italic;color:var(--soft);marg
 
   <footer>© PP Creations - Paras Pranav - PGT Comm.</footer>
 </main>
+<script src="time-words.js"></script>
 <script>
 (()=>{
 const $=id=>document.getElementById(id), RAD=Math.PI/180;
@@ -143,20 +144,8 @@ function dial(svg,{numbers=true,riderOn=false,sec=true}={}){
     if(riderOn){const r=rider(m*6,m);el('rb').setAttribute('d',r.path);el('rh').setAttribute('cx',f(r.head[0]));el('rh').setAttribute('cy',f(r.head[1]))}}};
 }
 
-/* ---------- words for a time, English and Hindi ---------- */
-const HN=['बारह','एक','दो','तीन','चार','पाँच','छह','सात','आठ','नौ','दस','ग्यारह','बारह'];
-const EN=['twelve','one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve'];
-const h12=h=>((h-1+12)%12)+1;
-function words(h,m){
-  h=h12(h);const nx=h12(h+1);let en,hi;
-  if(m===0){en=`${EN[h]} o'clock`;hi=`${HN[h]} बजे`}
-  else if(m===15){en=`quarter past ${EN[h]}`;hi=`सवा ${HN[h]} बजे`}
-  else if(m===30){en=`half past ${EN[h]}`;hi=h===1?'डेढ़ बजे':h===2?'ढाई बजे':`साढ़े ${HN[h]} बजे`}
-  else if(m===45){en=`quarter to ${EN[nx]}`;hi=`पौने ${HN[nx]} बजे`}
-  else if(m<30){en=`${m} minutes past ${EN[h]}`;hi=`${HN[h]} बजकर ${m} मिनट`}
-  else{en=`${60-m} minutes to ${EN[nx]}`;hi=`${HN[nx]} बजने में ${60-m} मिनट`}
-  return {digital:`${h}:${String(m).padStart(2,'0')}`,en,hi};
-}
+/* ---------- time words, choices and drag maths live in time-words.js (unit tested) ---------- */
+const CW=window.ClockWords, words=CW.words;
 
 /* ---------- saved progress ---------- */
 const KEY='clockbuddy.v1';let P;
@@ -166,8 +155,7 @@ const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(P))}catch(e){}};
 const LEVELS=[[1,"O'clock & half (पूरे व साढ़े)",[0,30]],[2,"Quarters (सवा, पौने)",[0,15,30,45]],[3,'5 minutes (5 मिनट)',[0,5,10,15,20,25,30,35,40,45,50,55]]];
 function levelBtns(box,key,onPick){box.innerHTML=LEVELS.map(([n,l])=>`<button class="lv" data-lv="${n}" aria-pressed="${P[key]===n}">${l}</button>`).join('');
   box.onclick=e=>{const b=e.target.closest('.lv');if(!b)return;P[key]=+b.dataset.lv;save();levelBtns(box,key,onPick);onPick()}}
-const rnd=n=>Math.floor(Math.random()*n);
-function randTime(lv,avoid){const ms=LEVELS[lv-1][2];let t;do{t={h:1+rnd(12),m:ms[rnd(ms.length)]}}while(avoid&&t.h===avoid.h&&t.m===avoid.m);return t}
+const randTime=(lv,avoid)=>CW.randTime(lv,avoid);
 
 /* ---------- live clock ---------- */
 const live=dial($('liveDial'),{numbers:false,riderOn:true});let lastMin=-1;
@@ -188,20 +176,9 @@ function runLive(on){cancelAnimationFrame(liveTimer);clearInterval(liveTimer);if
 
 /* ---------- read the clock ---------- */
 const readD=dial($('readDial'),{sec:false});let cur=null,answered=false;
-function confusers(t){
-  const lv=P.lvRead,ms=LEVELS[lv-1][2],c=[];
-  const swap={h:h12(Math.round(t.m/5)||12),m:((t.h%12)*5)%60};                    // read the hands the wrong way round
-  if(ms.includes(swap.m))c.push(swap);
-  if(t.m>=30)c.push({h:h12(t.h+1),m:t.m});                                          // hour hand already near the next number
-  c.push({h:h12(t.h-1),m:t.m});
-  c.push({h:t.h,m:ms[(ms.indexOf(t.m)+1+rnd(ms.length-1))%ms.length]});
-  const out=[];for(const x of c){if((x.h!==t.h||x.m!==t.m)&&!out.some(o=>o.h===x.h&&o.m===x.m))out.push(x);if(out.length===2)break}
-  while(out.length<2){const x=randTime(lv,t);if(!out.some(o=>o.h===x.h&&o.m===x.m))out.push(x)}
-  return out;
-}
 function newRead(){
   cur=randTime(P.lvRead,cur);answered=false;readD.set(cur.h,cur.m);
-  const opts=[cur,...confusers(cur)].sort(()=>Math.random()-.5);
+  const opts=CW.choices(cur,P.lvRead);
   $('opts').innerHTML=opts.map(o=>{const w=words(o.h,o.m);return `<button class="opt" data-t="${o.h}:${o.m}"><span>${w.digital} · ${w.en}</span><br><span class="hi" lang="hi">${w.hi}</span></button>`}).join('');
   $('fbRead').textContent='';$('fbRead').className='fb';scoreRead();
 }
@@ -217,27 +194,24 @@ $('nextRead').onclick=newRead;
 
 /* ---------- set the clock ---------- */
 const setD=dial($('setDial'),{sec:false});let goal=null,setMin=0;  // setMin: minutes since 12:00, 0..719
-const showSet=()=>{const h=Math.floor(setMin/60)||12,m=setMin%60;setD.set(h,m);const w=words(h,m);$('setDial').setAttribute('aria-label',`Clock you are setting, now at ${w.digital}`)};
+const showSet=()=>{const {h,m}=CW.fromMinutes(setMin);setD.set(h,m);const w=words(h,m);$('setDial').setAttribute('aria-label',`Clock you are setting, now at ${w.digital}`)};
 function newSet(){goal=randTime(P.lvSet,goal);setMin=0;showSet();const w=words(goal.h,goal.m);
   $('setAsk').innerHTML=`Set the clock to <b>${w.en}</b><span class="hi" lang="hi">घड़ी में ${w.hi} मिलाओ</span>`;$('fbSet').textContent='';$('fbSet').className='fb';scoreSet()}
 function scoreSet(){const r=P.set;$('scSet').textContent=r.all?`Score (अंक): ${r.ok} of ${r.all}`:''}
 const snap=()=>P.lvSet===3?5:P.lvSet===2?15:30;
-document.querySelectorAll('[data-step]').forEach(b=>b.onclick=()=>{setMin=((setMin+ +b.dataset.step)%720+720)%720;showSet()});
+document.querySelectorAll('[data-step]').forEach(b=>b.onclick=()=>{setMin=CW.step(setMin,+b.dataset.step);showSet()});
 $('nextSet').onclick=newSet;
-$('checkSet').onclick=()=>{const h=Math.floor(setMin/60)||12,m=setMin%60,ok=h===goal.h&&m===goal.m;P.set.all++;if(ok)P.set.ok++;save();
+$('checkSet').onclick=()=>{const {h,m}=CW.fromMinutes(setMin),ok=h===goal.h&&m===goal.m;P.set.all++;if(ok)P.set.ok++;save();
   const w=words(h,m);$('fbSet').className='fb '+(ok?'ok':'no');
   $('fbSet').textContent=ok?'Perfect! शाबाश! Tap New time for another.':`Your clock shows ${w.digital} (${w.hi}). Check the ${m!==goal.m?'long hand (minutes)':'short hand (hour)'} and try again.`;scoreSet()};
 // drag the minute hand; the hour follows, crossing 12 moves the hour on or back
 (()=>{const svg=$('setDial');let drag=false,lastA=null;
-  const ang=e=>{const r=svg.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2;return (Math.atan2(x,-y)/RAD+360)%360};
+  const ang=e=>{const r=svg.getBoundingClientRect();return CW.angleFromCenter(e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2)};
   svg.addEventListener('pointerdown',e=>{drag=true;lastA=ang(e);svg.setPointerCapture(e.pointerId);move(e)});
   svg.addEventListener('pointermove',e=>{if(drag)move(e)});
-  const end=()=>{drag=false;setMin=Math.round(setMin/snap())*snap()%720;showSet()};
+  const end=()=>{drag=false;setMin=CW.snap(setMin,snap());showSet()};
   svg.addEventListener('pointerup',end);svg.addEventListener('pointercancel',end);
-  function move(e){const a=ang(e);let d=a-lastA;if(d>180)d-=360;if(d<-180)d+=360;lastA=a;
-    const hourBase=Math.floor(setMin/60)*60,m=Math.round(a/6)%60;let nm=hourBase+m;
-    if(d>0&&m<setMin%60-30)nm+=60; if(d<0&&m>setMin%60+30)nm-=60;
-    setMin=(nm%720+720)%720;showSet()}
+  function move(e){const a=ang(e);let d=a-lastA;if(d>180)d-=360;if(d<-180)d+=360;lastA=a;setMin=CW.dragMinutes(setMin,a,d);showSet()}
 })();
 
 /* ---------- tabs ---------- */

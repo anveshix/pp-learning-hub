@@ -1,12 +1,15 @@
 {
   "name": "pp-learning-hub",
-  "version": "1.0.0",
+  "version": "1.0.0-rc1",
   "private": true,
   "description": "PP Learning Hub: bilingual learning apps as one installable web app and Android APK",
   "scripts": {
     "build": "node scripts/build.mjs",
     "serve": "node scripts/serve.mjs",
-    "test": "node scripts/build.mjs && node tests/smoke.mjs",
+    "test:unit": "node --test --experimental-test-coverage --test-coverage-include='scripts/lib/**' --test-coverage-include='www/assets/sw-core.js' --test-coverage-include='www/apps/clock-buddy/time-words.js' --test-coverage-include='www/apps/jugaad-lab/mix.js' --test-coverage-lines=80 --test-coverage-branches=80 --test-coverage-functions=80 tests/unit/*.test.cjs",
+    "test:browser": "node scripts/build.mjs && node tests/smoke.mjs",
+    "test": "npm run test:unit && npm run test:browser",
+    "scan": "node scripts/privacy-scan.mjs",
     "cap:sync": "node scripts/build.mjs && npx cap sync android"
   },
   "license": "UNLICENSED",

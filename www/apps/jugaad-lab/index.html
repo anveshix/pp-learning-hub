@@ -260,15 +260,13 @@ canvas#fx{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-
 <canvas id="fx" aria-hidden="true"></canvas>
 
 <script src="data.js"></script>
+<script src="mix.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
-const ITEMS=window.JL_ITEMS.map(a=>({id:a[0],en:a[1],hi:a[2],ic:a[3],cat:a[4],band:a[5],fact:a[6],rec:a[7]?a[7].split('+'):null}));
-const BY={};ITEMS.forEach(i=>BY[i.id]=i);
-const BASE=ITEMS.filter(i=>!i.rec).map(i=>i.id);
-const DISC=ITEMS.filter(i=>i.rec);
-const PAIR={};DISC.forEach(i=>PAIR[[...i.rec].sort().join('+')]=i.id);
-const USES={};DISC.forEach(i=>i.rec.forEach(r=>(USES[r]=USES[r]||new Set()).add(i.id)));
+/* recipes, hints, depth and the daily challenge live in mix.js (unit tested) */
+const ENG=window.JugaadMix.engine(window.JL_ITEMS);
+const {ITEMS,BY,BASE,DISC,PAIR,USES}=ENG;
 const CATS=window.JL_CATS,BANDS=window.JL_BANDS,QUESTS=window.JL_QUESTS;
 const KEY='jugaadlab.v1';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -321,19 +319,10 @@ function tick(){
 
 /* ---------- helpers ---------- */
 function toast(t){const el=$('toast');el.textContent=t;el.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>el.classList.remove('on'),2200)}
-function nextStep(id,seen=new Set()){
-  if(S.found[id]||seen.has(id))return null;seen.add(id);
-  const it=BY[id];const [a,b]=it.rec;
-  if(S.found[a]&&S.found[b])return it;
-  return nextStep(S.found[a]?b:a,seen)||nextStep(S.found[a]?a:b,seen);
-}
-function dayKey(){const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()}
-const DEP={};function depth(id){if(DEP[id]!=null)return DEP[id];const it=BY[id];return DEP[id]=it.rec?1+Math.max(depth(it.rec[0]),depth(it.rec[1])):0}
-function daily(){
-  const pool=DISC.filter(i=>i.band<=(S.band||1)&&depth(i.id)>=3);
-  let h=0;for(const c of dayKey()+'jl'+S.band)h=(h*31+c.charCodeAt(0))>>>0;
-  return pool[h%pool.length].id;
-}
+const nextStep=id=>ENG.nextStep(id,S.found);
+const dayKey=()=>window.JugaadMix.dayKey();
+const depth=ENG.depth;
+const daily=()=>ENG.daily(dayKey(),S.band);
 function activeTarget(){
   if(S.quest&&!S.found[S.quest])return S.quest;
   const q=(QUESTS[S.band]||QUESTS[1]).find(id=>!S.found[id]);
@@ -423,7 +412,7 @@ function pick(id){
 function mix(){
   busy=true;const board=$('board');
   {const r=board.getBoundingClientRect(),hh=document.querySelector('header').offsetHeight;if(r.top<hh||r.bottom>innerHeight)board.scrollIntoView({block:'center',behavior:reduce.matches?'auto':'smooth'})}board.classList.add('mixing');
-  const k=[A,B].sort().join('+'),r=PAIR[k];
+  const r=ENG.mix(A,B);
   setTimeout(()=>{
     board.classList.remove('mixing');busy=false;
     const res=$('result');
