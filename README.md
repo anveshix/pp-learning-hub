@@ -37,9 +37,17 @@ The signing key is never stored in this repo. Add it once as the repository secr
 npm ci
 node scripts/build.mjs      # refresh www/sw.js (offline file list + version) after any change in www/
 node scripts/serve.mjs 8080 # http://localhost:8080/
+npm run test:unit           # unit tests, fails below 80% coverage (lines, branches, functions)
 npx playwright install chromium && node tests/smoke.mjs   # phone, desktop, play-through and offline checks
+npm run scan                # secrets, key files and private details check
 npx cap sync android        # copy www/ into the Android project
 ```
+
+### Tests (जाँच)
+
+- **Unit tests (इकाई जाँच):** `tests/unit/*.test.cjs`, run with Node's built-in test runner, no extra package. They cover the Clock Buddy time words (`www/apps/clock-buddy/time-words.js`), the Jugaad Lab mixing rules (`www/apps/jugaad-lab/mix.js`), the offline file list (`scripts/lib/precache.mjs`) and the offline cache rules (`www/assets/sw-core.js`). Coverage at 1.0.0-rc1: 98% lines, 89% branches, 98% functions.
+- **Browser checks (ब्राउज़र जाँच):** `tests/smoke.mjs` opens every page at 375 px and 1280 px and checks credit, 🏠 link, sideways scroll, tap targets, a Jugaad play-through, Clock Buddy, Jeevant Paath and offline start.
+- Review every change against [docs/review.md](docs/review.md) before release. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
 Add an app: put it in `www/apps/<name>/index.html`, link `../../fonts/fonts.css`, `../../manifest.webmanifest` and `../../assets/pwa.js`, add a 🏠 link to `../../`, add a card in `www/index.html`, add the path to `PAGES` in `tests/smoke.mjs`, then run `node scripts/build.mjs`.
 
