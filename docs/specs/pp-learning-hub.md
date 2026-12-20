@@ -1,7 +1,7 @@
 # Spec: PP Learning Hub (सीखने का घर)
 
 **Stage:** 1 Requirements and 2 Design. **Status:** approved by Paras on 19 Dec 2026 with one change: fix the risks of going public before the next stage (done, see 2.7). Dependencies in 2.6 approved as listed.
-**Version:** 1.0.0-rc1 (not tagged). **Date:** 19 Dec 2026.
+**Version:** 1.0.0 (tagged 20 Dec 2026). **Date:** 19 Dec 2026.
 
 > Honest note: a working draft of the hub was built on 19 Dec 2026, before this lifecycle was set. It is held on this machine and in the project folder (pp-learning-hub.zip). It has not been pushed or released. From here on no new code is written until this spec is approved, and every later change follows stages 3 to 7.
 

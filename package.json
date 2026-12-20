@@ -1,6 +1,6 @@
 {
   "name": "pp-learning-hub",
-  "version": "1.0.0-rc1",
+  "version": "1.0.0",
   "private": true,
   "description": "PP Learning Hub: bilingual learning apps as one installable web app and Android APK",
   "scripts": {

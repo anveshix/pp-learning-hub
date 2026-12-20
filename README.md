@@ -28,7 +28,7 @@ The signing key is never stored in this repo. Add it once as the repository secr
 ## Deploy the website
 
 `www/` is the whole site and needs no build step. Any one of these works:
-- **GitHub Pages (chosen):** Settings → Pages → Source: **GitHub Actions**, then Actions → **Deploy web app** → Run workflow. The site appears at `https://<your-user>.github.io/pp-learning-hub/`. On a free GitHub plan the repository must be public for Pages.
+- **GitHub Pages (chosen):** Settings → Pages → Source: **GitHub Actions**, then Actions → **Deploy web app** → Run workflow. The live site is https://anveshix.github.io/pp-learning-hub/ (a fork appears at `https://<your-user>.github.io/pp-learning-hub/`). On a free GitHub plan the repository must be public for Pages.
 - **Netlify** (`netlify.toml`) or **Vercel** (`vercel.json`): import the repository; both publish `www/`.
 
 ## Develop
@@ -45,7 +45,7 @@ npx cap sync android        # copy www/ into the Android project
 
 ### Tests (जाँच)
 
-- **Unit tests (इकाई जाँच):** `tests/unit/*.test.cjs`, run with Node's built-in test runner, no extra package. They cover the Clock Buddy time words (`www/apps/clock-buddy/time-words.js`), the Jugaad Lab mixing rules (`www/apps/jugaad-lab/mix.js`), the offline file list (`scripts/lib/precache.mjs`) and the offline cache rules (`www/assets/sw-core.js`). Coverage at 1.0.0-rc1: 98% lines, 89% branches, 98% functions.
+- **Unit tests (इकाई जाँच):** `tests/unit/*.test.cjs`, run with Node's built-in test runner, no extra package. They cover the Clock Buddy time words (`www/apps/clock-buddy/time-words.js`), the Jugaad Lab mixing rules (`www/apps/jugaad-lab/mix.js`), the offline file list (`scripts/lib/precache.mjs`) and the offline cache rules (`www/assets/sw-core.js`). Coverage at 1.0.0: 98% lines, 89% branches, 98% functions.
 - **Browser checks (ब्राउज़र जाँच):** `tests/smoke.mjs` opens every page at 375 px and 1280 px and checks credit, 🏠 link, sideways scroll, tap targets, a Jugaad play-through, Clock Buddy, Jeevant Paath and offline start.
 - Review every change against [docs/review.md](docs/review.md) before release. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
 

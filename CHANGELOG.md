@@ -2,7 +2,11 @@
 
 **Stage:** 6 Document. Format: newest first.
 
-## 1.0.0-rc1 (19 Dec 2026, not yet released)
+## 1.0.0 (20 Dec 2026)
+
+First public release (पहला सार्वजनिक संस्करण): tagged v1.0.0 and published on GitHub Pages. Same content as 1.0.0-rc1 below.
+
+## 1.0.0-rc1 (19 Dec 2026)
 
 ### Added (जोड़ा)
 - One home page (हब) for 8 apps in three groups: 3D apps, play and learn, and online labs.
