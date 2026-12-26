@@ -53,6 +53,8 @@ Add an app: put it in `www/apps/<name>/index.html`, link `../../fonts/fonts.css`
 
 ## Licences and privacy
 
+This repository is under a proprietary licence: all rights reserved by Paras Pranav (PP Developers). See [LICENSE](LICENSE).
+
 Third-party parts and their licences are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Before anything is pushed, `node scripts/privacy-scan.mjs` checks every tracked file for secrets, key files, personal emails, phone numbers and private words (set the `PRIVACY_WORDS` secret to include names and places); CI runs the same check.
 
 `scripts/body-atlas-css.mjs` rebuilds the Body Atlas styles (Tailwind, compiled once so the page works offline).
